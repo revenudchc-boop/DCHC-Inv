@@ -456,10 +456,10 @@ async function renderAdminFiles() {
   </div>
 
   <div class="card">
-    <div class="card-header"><h3><i class="fas fa-upload"></i> رفع ملفات البيانات (XML)</h3></div>
+    <div class="card-header"><h3><i class="fas fa-upload"></i> رفع ملفات الفواتير (XML)</h3></div>
     <div class="card-body">
       <div class="form-group">
-        <label>اختر ملفات datatxt_Q*.txt أو creditdata.txt (إشعارات الخصم)</label>
+        <label>اختر ملفات الفواتير datatxt_Q*.txt (أي اسم)</label>
         <input type="file" id="fileInput" multiple accept=".txt,.xml,text/plain">
         <small class="form-text">يُحلَّل الملف داخل المتصفح ثم يُرفع على دفعات إلى الخادم. الملف المرفوع سابقًا (نفس البصمة) يُتجاهل تلقائيًا.</small>
       </div>
@@ -470,6 +470,23 @@ async function renderAdminFiles() {
         </label>
       </div>
       <div id="uploadLog"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header"><h3><i class="fas fa-receipt"></i> رفع إشعارات الخصم (XML)</h3></div>
+    <div class="card-body">
+      <div class="form-group">
+        <label>اختر ملف إشعارات الخصم (أي اسم)</label>
+        <input type="file" id="creditInput" accept=".txt,.xml,text/plain">
+        <small class="form-text">تُحفظ الإشعارات مباشرة في إشعارات الخصم. المكرر بنفس المحتوى يُتجاهل، ولا يُحذف شيء.</small>
+      </div>
+      <div class="search-actions">
+        <button class="btn btn-primary" id="creditBtn"><i class="fas fa-cloud-upload-alt"></i> تحليل ورفع الإشعارات</button>
+        <label class="form-text" style="display:flex;align-items:center;gap:6px;margin:0;">
+          <input type="checkbox" id="creditDry"> فحص فقط بدون رفع
+        </label>
+      </div>
+      <div id="creditLog"></div>
     </div>
   </div>
   <div class="card">
@@ -490,7 +507,29 @@ async function renderAdminFiles() {
   })();
   $('#refreshFiles').onclick = loadFiles;
   $('#uploadBtn').onclick = doUpload;
+  $('#creditBtn').onclick = doCreditUpload;
   await loadFiles();
+}
+
+async function doCreditUpload() {
+  const f = ($('#creditInput').files || [])[0];
+  const clog = (m, c) => { const d = document.createElement('div'); d.className = 'login-message ' + (c || 'info'); d.textContent = m; $('#creditLog').appendChild(d); };
+  if (!f) return clog('اختر ملفًا أولًا', 'error');
+  const dry = $('#creditDry').checked;
+  $('#creditBtn').disabled = true;
+  try {
+    const text = await f.text();
+    if (!/<credit[\s>]/.test(text)) {
+      return clog(`${f.name}: ${/<invoice[\s>]/.test(text) ? 'هذا ملف فواتير وليس إشعارات خصم، استخدم مربع رفع الفواتير. لم يُكتب شيء.' : 'الملف لا يحتوي على إشعارات خصم. لم يُكتب شيء.'}`, 'error');
+    }
+    const list = parseCreditXml(text);
+    if (!list.length) return clog(`${f.name}: لا توجد إشعارات خصم صالحة. لم يُكتب شيء.`, 'error');
+    clog(`${f.name}: ${n0(list.length)} إشعار خصم`);
+    if (dry) return clog('فحص فقط، لم يُرفع شيء', 'info');
+    const rc = await api.importCredits(list);
+    clog(`جديد ${rc.new}، معدّل ${rc.changed}، بدون تغيير ${rc.unchanged}`, 'success');
+  } catch (e) { clog('فشل الرفع: ' + e.message, 'error'); }
+  finally { $('#creditBtn').disabled = false; }
 }
 
 async function loadFiles() {
@@ -553,14 +592,8 @@ async function doUpload() {
       const text = await f.text();
       const bytes = new TextEncoder().encode(text);
       const sha = await sha256Hex(bytes);
-      if (/credit/i.test(f.name) || (!/<invoice[\s>]/.test(text.slice(0, 200000)) && /<credit[\s>]/.test(text.slice(0, 200000)))) {
-        const list = parseCreditXml(text);
-        log(`${f.name}: ملف إشعارات الخصم، ${n0(list.length)} إشعار`);
-        if (dry) { log(`${f.name}: فحص فقط، لم يُرفع شيء`, 'info'); continue; }
-        if (!list.length) { log(`${f.name}: لا توجد إشعارات خصم، تم التخطي`, 'error'); continue; }
-        const rc = await api.importCredits(list);
-        log(`${f.name}: جديد ${rc.new}، معدّل ${rc.changed}، بدون تغيير ${rc.unchanged}`, 'success');
-        continue;
+      if (!/<invoice[\s>]/.test(text)) {
+        log(`${f.name}: ${/<credit[\s>]/.test(text) ? 'هذا ملف إشعارات خصم وليس فواتير، استخدم مربع رفع إشعارات الخصم. لم يُكتب شيء.' : 'الملف لا يحتوي على فواتير. لم يُكتب شيء.'}`, 'error'); continue;
       }
       const parsed = parseXmlText(text, f.name);
       const charges = parsed.invoices.reduce((s, i) => s + i.charges.length, 0);
