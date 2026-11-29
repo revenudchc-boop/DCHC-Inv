@@ -3450,3 +3450,16 @@ input[type="file"]::file-selector-button:hover { background: var(--primary-dark,
 input[type="file"]:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 10px; }
 body.qr-exporting { background: #f0f2f5; }
 body.qr-exporting > *:not(#invoiceModal):not(#qrErr):not(script):not(#toastBox) { visibility: hidden !important; }
+
+/* English view: the whole layout follows the language direction (Arabic = sidebar on the right, English = sidebar on the left). */
+html[dir="ltr"] .sidebar { right: auto; left: 10px; }
+html[dir="ltr"] .main-content { margin-right: 0 !important; margin-left: calc(var(--sidebar-w) + 20px) !important; padding: 18px 22px 18px 14px !important; }
+@media (max-width: 1024px) {
+    html[dir="ltr"] .sidebar { transform: translateX(-105%); }
+    html[dir="ltr"] .sidebar.open { transform: translateX(0); }
+    html[dir="ltr"] .main-content { margin-left: 12px !important; }
+}
+@media (max-width: 768px) {
+    html[dir="ltr"] .main-content { margin-left: 0 !important; }
+}
+html[dir="ltr"] .menu-toggle { right: auto; left: 10px; }

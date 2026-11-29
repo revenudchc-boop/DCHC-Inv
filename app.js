@@ -668,19 +668,22 @@ async function loadUsers() {
   try {
     const r = await api.users();
     box.innerHTML = `<div class="table-responsive"><table class="data-table users-table">
-      <thead><tr><th>المستخدم</th><th>البريد</th><th>النوع</th><th>الحالة</th><th>الرقم الضريبي</th><th>عميل العقد</th><th>آخر دخول</th><th></th></tr></thead>
+      <thead><tr><th>المستخدم</th><th>البريد</th><th>الرقم الضريبي</th><th>عميل العقد</th><th>معرفات العملاء</th><th>النوع</th><th>الحالة</th><th>آخر دخول</th><th>الإجراءات</th></tr></thead>
       <tbody>${r.rows.map((u) => `<tr>
         <td><strong>${esc(u.username)}</strong></td><td>${esc(u.email || '')}</td>
-        <td><span class="status-badge">${{ admin: 'مدير', accountant: 'محاسب' }[u.userType] || 'عميل'}</span></td>
-        <td>${u.status === 'active' ? 'نشط' : esc(u.status)}</td>
-        <td>${esc(u.taxNumber || '')}</td><td>${esc(u.contractCustomerId || '')}</td>
-        <td>${esc((u.lastLogin || '').slice(0, 10))}</td>
+        <td>${esc(u.taxNumber || '-')}</td><td>${esc(u.contractCustomerId || '-')}</td>
+        <td>${esc((u.customerIds || []).join(', ') || '-')}</td>
+        <td>${{ admin: 'مدير', accountant: 'محاسب', customer: 'عميل' }[u.userType] || esc(u.userType)}</td>
+        <td><span class="status-badge ${esc(u.status)}">${u.status === 'active' ? 'نشط' : 'غير نشط'}</span></td>
+        <td>${u.lastLogin ? esc(new Date(u.lastLogin).toLocaleString('ar-EG')) : 'لم يسجل'}</td>
         <td>
           <button class="btn btn-sm btn-outline" data-edit="${esc(u.id)}"><i class="fas fa-pen"></i></button>
+          <button class="btn btn-sm btn-outline" data-ureset="${esc(u.id)}" title="إعادة تعيين كلمة المرور"><i class="fas fa-key"></i></button>
           <button class="btn btn-sm btn-outline" data-udel="${esc(u.id)}"><i class="fas fa-trash"></i></button>
         </td></tr>`).join('')}</tbody></table></div>`;
     const byId = new Map(r.rows.map((u) => [u.id, u]));
     box.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => userForm(byId.get(b.dataset.edit))));
+    box.querySelectorAll('[data-ureset]').forEach((b) => (b.onclick = () => resetUserPassword(byId.get(b.dataset.ureset))));
     box.querySelectorAll('[data-udel]').forEach((b) => (b.onclick = () => deleteUser(byId.get(b.dataset.udel))));
   } catch (e) {
     box.innerHTML = `<div class="no-data">خطأ: ${esc(e.message)}</div>`;
@@ -768,6 +771,16 @@ function userForm(u) {
   (async () => { try { const list = (await api.accounts()).accounts || []; const dl = $('#custList'); if (dl) dl.innerHTML = list.map((c) => `<option value="${esc(c)}">`).join(''); } catch {} })();
 }
 
+async function resetUserPassword(u) {
+  if (!u) return;
+  const pw = prompt('أدخل كلمة المرور الجديدة');
+  if (!pw) return;
+  try {
+    await api.saveUser({ id: u.id, username: u.username, email: u.email || null, password: pw, userType: u.userType, status: u.status, startDate: u.startDate || null, telegramChatId: u.telegramChatId || '', language: u.language || null, taxNumber: u.taxNumber || null, contractCustomerId: u.contractCustomerId || null, customerIds: u.customerIds || [], additionalEmails: u.additionalEmails || [] });
+    await loadUsers();
+    showNotification && showNotification('تم تغيير كلمة المرور', 'success');
+  } catch (e) { alert('فشل التغيير: ' + e.message); }
+}
 async function deleteUser(u) {
   if (!u) return;
   if (!confirm(`حذف المستخدم ${u.username}؟`)) return;
