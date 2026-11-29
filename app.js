@@ -519,7 +519,7 @@ async function doCreditUpload() {
   $('#creditBtn').disabled = true;
   try {
     const text = await f.text();
-    if (!/<credit[\s>]/.test(text)) {
+    if (!/<credit[\s>]/.test(text) || /<invoice[\s>]/.test(text)) {
       return clog(`${f.name}: ${/<invoice[\s>]/.test(text) ? 'هذا ملف فواتير وليس إشعارات خصم، استخدم مربع رفع الفواتير. لم يُكتب شيء.' : 'الملف لا يحتوي على إشعارات خصم. لم يُكتب شيء.'}`, 'error');
     }
     const list = parseCreditXml(text);
