@@ -33,11 +33,20 @@ function initNewsBar() {
             newsBar.style.display = 'flex';
         }
         
-        fetch(newsUrl)
-            .then(response => {
-                if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                return response.text();
+        // Text comes from the database (edited by the admin); if none was ever saved, the old news.txt in GitHub is used.
+        const fromGitHub = () => fetch(newsUrl).then(response => {
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return response.text();
+        });
+        const newsText = () => (window.DCHC && window.DCHC.api ? window.DCHC.api.call('/api/news') : Promise.reject(new Error('no api')))
+            .then(r => {
+                const en = window.DCHC_i18n && window.DCHC_i18n.lang === 'en' && r.en && r.en.trim();
+                if (en) return r.en;
+                if (r.ar != null && String(r.ar).trim()) return r.ar;
+                return fromGitHub();
             })
+            .catch(() => fromGitHub());
+        newsText()
             .then(content => {
                 let newsItems = content.split(/\r?\n/).filter(line => line.trim() !== '');
                 if (newsItems.length === 0) newsItems = ['مرحباً بك في نظام الفواتير المتقدم'];

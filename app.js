@@ -129,6 +129,11 @@ async function route() {
       $('[data-nav="admin-schedules"]')?.classList.add('active');
       $('#pageTitle').textContent = 'الإرسال المجدول';
       await window.renderAdminSchedules();
+    } else if (path === 'admin/news') {
+      if (ME.userType !== 'admin') { location.hash = '#invoices?type=cash'; return; }
+      $('[data-nav="admin-news"]')?.classList.add('active');
+      $('#pageTitle').textContent = 'شريط الأخبار';
+      await renderAdminNews();
     } else if (path === 'admin/users') {
       $('[data-nav="admin-users"]')?.classList.add('active');
       $('#pageTitle').textContent = 'المستخدمون';
@@ -771,6 +776,28 @@ function userForm(u) {
   (async () => { try { const list = (await api.accounts()).accounts || []; const dl = $('#custList'); if (dl) dl.innerHTML = list.map((c) => `<option value="${esc(c)}">`).join(''); } catch {} })();
 }
 
+async function renderAdminNews() {
+  const view = $('#view');
+  let ar = '', en = '';
+  try {
+    const r = await api.call('/api/admin/news');
+    ar = r.ar == null ? '' : r.ar; en = r.en == null ? '' : r.en;
+    if (r.ar == null) { try { ar = (await (await fetch('https://raw.githubusercontent.com/revenudchc-boop/DCHC/main/news.txt?t=' + Date.now())).text()).split(/\r?\n/).filter((l) => l.trim()).join('\n'); } catch {} }
+  } catch (e) { view.innerHTML = `<div class="no-data">خطأ: ${esc(e.message)}</div>`; return; }
+  view.innerHTML = `<div class="card"><div class="card-header"><h3><i class="fas fa-newspaper"></i> شريط الأخبار</h3></div><div class="card-body">
+    <p style="margin-bottom:10px;color:#64748b;">اكتب خبرًا في كل سطر. يظهر الشريط المتحرك لكل المستخدمين بعد تسجيل الدخول.</p>
+    <div class="search-field"><label>النص العربي (يظهر في الواجهة العربية)</label><textarea id="newsAr" rows="8" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #cbd5e1;font-family:inherit;">${esc(ar)}</textarea></div>
+    <div class="search-field"><label>English text (shown in the English view; if empty the Arabic text is shown)</label><textarea id="newsEn" rows="6" dir="ltr" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #cbd5e1;font-family:inherit;">${esc(en)}</textarea></div>
+    <div style="margin-top:12px;display:flex;gap:10px;align-items:center;"><button class="btn btn-primary" id="newsSave"><i class="fas fa-save"></i> حفظ</button><span id="newsMsg" style="color:#16a34a;"></span></div></div></div>`;
+  $('#newsSave').onclick = async () => {
+    const msg = $('#newsMsg'); msg.textContent = '';
+    try {
+      await api.call('/api/admin/news', { method: 'POST', body: { ar: $('#newsAr').value, en: $('#newsEn').value } });
+      msg.style.color = '#16a34a'; msg.textContent = 'تم الحفظ';
+      window.initNewsBar && window.initNewsBar();
+    } catch (e) { msg.style.color = '#dc2626'; msg.textContent = 'فشل الحفظ: ' + e.message; }
+  };
+}
 async function resetUserPassword(u) {
   if (!u) return;
   const pw = prompt('أدخل كلمة المرور الجديدة');
