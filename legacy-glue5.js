@@ -157,3 +157,26 @@ window.findLinkedInvoice = function (key) {
     finally { if (q) { document.body.classList.remove('qr-exporting'); document.body.classList.add('qr-mode'); } }
   };
 })();
+
+/* Optional first-login password prompt. The server only sets me.pwPrompt when the admin switch is on and this user has not answered yet. */
+(function () {
+  window.addEventListener('dchc:app-ready', () => {
+    const me = window.DCHC && window.DCHC.me;
+    if (!me || !me.pwPrompt || me.kind !== 'user') return;
+    const mark = (action) => window.DCHC.api.call('/api/pwprompt-seen', { method: 'POST', body: { action } }).catch(() => {});
+    setTimeout(() => {
+      const ov = document.createElement('div');
+      ov.id = 'pwPromptDlg'; ov.className = 'modal'; ov.style.display = 'block';
+      ov.innerHTML = `<div class="modal-content" style="max-width:420px;margin:15vh auto;text-align:center;"><div class="modal-body" style="padding:24px;">
+        <h2 style="margin-bottom:18px;">تحب تغير الباسورد؟</h2>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+          <button class="btn btn-primary" id="pwpChange">تغيير</button>
+          <button class="btn btn-secondary" id="pwpLater">ذكرني لاحقا</button>
+          <button class="btn btn-secondary" id="pwpSkip">تخطي</button></div></div></div>`;
+      document.body.appendChild(ov);
+      ov.querySelector('#pwpChange').onclick = async () => { await mark('done'); ov.remove(); window.showChangePassword && window.showChangePassword(); };
+      ov.querySelector('#pwpLater').onclick = async () => { await mark('later'); ov.remove(); };
+      ov.querySelector('#pwpSkip').onclick = async () => { await mark('done'); ov.remove(); };
+    }, 600);
+  });
+})();
