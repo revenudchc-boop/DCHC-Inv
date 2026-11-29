@@ -144,7 +144,7 @@ window.openFromList = async function (index) {
   const row = await hydrate(index);
   if (!row) return;
   window.showInvoiceDetails(index);
-  if (curUser().userType && !curUser().isGuest && !row._viewed) { markViewedLocal(row); DCHC.api.setViewed([getInvoiceKey(row)]).catch(() => {}); }
+  // the old code never marked an invoice as viewed by opening it: only the checkbox does
 };
 window.handleRowClick = function (index, event) { if (event.target.type === 'checkbox') return; window.openFromList(index); };
 window.navigateInvoice = async function (dir) {
