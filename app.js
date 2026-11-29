@@ -2,7 +2,7 @@
  * DCHC-Inv — واجهة النظام (تعمل مع Worker + Turso).
  * كل البيانات تُقرأ من الـ API؛ ملفات XML تُحلَّل في متصفح المدير ثم تُرفع على دفعات.
  */
-import { Api, parseXmlText, sha256Hex } from './api.js';
+import { Api, parseXmlText, sha256Hex, parseCreditXml } from './api.js';
 
 const api = new Api(window.DCHC_API_BASE || '');
 const $ = (s, r = document) => r.querySelector(s);
@@ -459,7 +459,7 @@ async function renderAdminFiles() {
     <div class="card-header"><h3><i class="fas fa-upload"></i> رفع ملفات البيانات (XML)</h3></div>
     <div class="card-body">
       <div class="form-group">
-        <label>اختر ملفات datatxt_Q*.txt</label>
+        <label>اختر ملفات datatxt_Q*.txt أو creditdata.txt (إشعارات الخصم)</label>
         <input type="file" id="fileInput" multiple accept=".txt,.xml,text/plain">
         <small class="form-text">يُحلَّل الملف داخل المتصفح ثم يُرفع على دفعات إلى الخادم. الملف المرفوع سابقًا (نفس البصمة) يُتجاهل تلقائيًا.</small>
       </div>
@@ -553,6 +553,15 @@ async function doUpload() {
       const text = await f.text();
       const bytes = new TextEncoder().encode(text);
       const sha = await sha256Hex(bytes);
+      if (/credit/i.test(f.name) || (!/<invoice[\s>]/.test(text.slice(0, 200000)) && /<credit[\s>]/.test(text.slice(0, 200000)))) {
+        const list = parseCreditXml(text);
+        log(`${f.name}: ملف إشعارات الخصم، ${n0(list.length)} إشعار`);
+        if (dry) { log(`${f.name}: فحص فقط، لم يُرفع شيء`, 'info'); continue; }
+        if (!list.length) { log(`${f.name}: لا توجد إشعارات خصم، تم التخطي`, 'error'); continue; }
+        const rc = await api.importCredits(list);
+        log(`${f.name}: جديد ${rc.new}، معدّل ${rc.changed}، بدون تغيير ${rc.unchanged}`, 'success');
+        continue;
+      }
       const parsed = parseXmlText(text, f.name);
       const charges = parsed.invoices.reduce((s, i) => s + i.charges.length, 0);
       const taxes = parsed.invoices.reduce((s, i) => s + i.charges.reduce((m, c) => m + c.taxes.length, 0), 0);
