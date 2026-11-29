@@ -146,3 +146,14 @@ window.findLinkedInvoice = function (key) {
     return r;
   };
 })();
+
+/* QR landing page: the qr-mode CSS hides the page clone html2canvas makes, so the PDF came out blank. Swap the class while exporting. */
+(function () {
+  const orig = window.exportSingleInvoice; if (typeof orig !== 'function') return;
+  window.exportSingleInvoice = async function () {
+    const q = document.body.classList.contains('qr-mode');
+    if (q) { document.body.classList.remove('qr-mode'); document.body.classList.add('qr-exporting'); }
+    try { return await orig.apply(this, arguments); }
+    finally { if (q) { document.body.classList.remove('qr-exporting'); document.body.classList.add('qr-mode'); } }
+  };
+})();
