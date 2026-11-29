@@ -1,0 +1,194 @@
+/* The main list screen: the old screen's markup and rendering code, fed by server-side search and paging. */
+var itemsPerPage = 25, currentPage = 1, viewMode = "table", isSearching = false, currentSortField = "final-number", exchangeRate = 48.0215;
+var _listType = 'cash', _listPages = 1, _listSummary = null, _listTemplate = null;
+
+function toListInvoice(r) {
+  return {
+    'final-number': r.finalNumber, 'draft-number': r.draftNumber, 'finalized-date': r.finalizedDate, created: r.created,
+    currency: r.currency, 'payee-customer-id': r.payeeCustomer, 'contract-customer-id': r.contractCustomer,
+    'key-word1': r.vessel, 'key-word2': r.blNumber, 'flex-string-06': r.exRate == null ? 'N/A' : r.exRate, 'flex-date-02': r.voyage,
+    'total-total': Number(r.total) || 0, 'total-taxes': Number(r.taxes) || 0, 'total-charges': Number(r.charges) || 0, 'total-owed': Number(r.owed) || 0, _viewed: !!r.viewed, charges: null,
+  };
+}
+const _v = (id) => (document.getElementById(id)?.value || '').trim();
+
+window.mountList = async function (type) {
+  _listType = type;
+  if (!_listTemplate) _listTemplate = await fetch('list-template.html').then((r) => r.text());
+  document.getElementById('view').innerHTML = (window.statCardsHTML ? window.statCardsHTML() : '') + _listTemplate;
+  fillCustomerList();
+  currentUser = curUser();
+  currentPage = 1; clearSelectedInvoices();
+  if (type) { const t = document.getElementById('searchInvoiceType'); if (t) t.value = ''; }
+  await loadListPage();
+};
+
+function listParams() {
+  const p = {
+    type: _v('searchInvoiceType') || _listType, page: currentPage, perPage: itemsPerPage,
+    final: _v('searchFinalNumber'), draft: _v('searchDraftNumber'), customer: _v('searchCustomer'), vessel: _v('searchVessel'),
+    bl: _v('searchBlNumber'), from: _v('searchDateFrom'), to: _v('searchDateTo'), status: _v('searchStatus'),
+    sort: _v('sortSelect') || 'final-number', dir: sortOrder,
+  };
+  const list = containerListState.set && containerListState.set.size ? [...containerListState.set] : (() => { const t = parseContainerTokens(_v('searchContainer')); return t.length > 1 ? t : null; })();
+  if (list) p.containers = list.join(','); else p.container = _v('searchContainer');
+  return p;
+}
+
+async function loadListPage() {
+  const box = document.getElementById('dataViewContainer');
+  if (box) box.innerHTML = '<div style="text-align:center;padding:40px;"><i class="fas fa-spinner fa-spin"></i> جاري التحميل...</div>';
+  try {
+    const res = await DCHC.api.invoices(listParams());
+    _listPages = res.pages; _listSummary = res.summary;
+    filteredInvoices = res.rows.map(toListInvoice);
+    invoicesData = filteredInvoices;
+    filteredInvoices.forEach((i) => { const k = getInvoiceKey(i); if (i._viewed) viewedInvoices.add(k); else viewedInvoices.delete(k); });
+    clearSelectedInvoices();
+    renderData();
+  } catch (e) { if (box) box.innerHTML = '<div class="no-data">تعذر التحميل: ' + e.message + '</div>'; }
+}
+
+function renderData() {
+  const box = document.getElementById('dataViewContainer');
+  if (!box) return;
+  if (!filteredInvoices.length) {
+    box.innerHTML = '<div class="no-data"><i class="fas fa-inbox fa-3x"></i><p>لا توجد بيانات مطابقة</p></div>';
+    updateSummary(); document.getElementById('pagination').innerHTML = ''; return;
+  }
+  if (viewMode === 'table') renderTableView(filteredInvoices); else renderCardsView(filteredInvoices);
+  updateSummary();
+  renderPagination(_listPages);
+}
+
+function updateSummary() {
+  const s = _listSummary || { count: 0, totalEGP: 0, taxEGP: 0, egpWithoutTax: 0, totalUSD: 0, martyr: 0, customers: 0, vessels: 0 };
+  const set = (id, v, f) => { const e = document.getElementById(id); if (e) e.textContent = f ? Number(v).toFixed(2) : v; };
+  set('invoiceCount', s.count); set('totalSum', s.totalEGP, 1); set('taxSum', s.taxEGP, 1); set('totalEGPWithoutTax', s.egpWithoutTax, 1);
+  set('totalUSD', s.totalUSD, 1); set('totalMartyr', s.martyr, 1);
+  const sub = document.getElementById('pageSubtitle');
+  if (sub) sub.innerHTML = `إجمالي: <strong>${s.count}</strong> فاتورة | <strong>${s.customers}</strong> عميل | <strong>${s.vessels}</strong> سفينة`;
+  const info = document.getElementById('dataViewInfo');
+  if (info) info.textContent = `الصفحة ${currentPage} من ${_listPages}`;
+}
+
+function renderPagination(totalPages) {
+  const el = document.getElementById('pagination');
+  if (totalPages <= 1) { el.innerHTML = ''; return; }
+  let html = `<button class="pagination-btn" onclick="changePage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}><i class="fas fa-chevron-right"></i></button>`;
+  const maxPages = 5;
+  let start = Math.max(1, currentPage - 2), end = Math.min(totalPages, start + maxPages - 1);
+  if (end - start + 1 < maxPages) start = Math.max(1, end - maxPages + 1);
+  if (start > 1) { html += `<button class="pagination-btn" onclick="changePage(1)">1</button>`; if (start > 2) html += `<span class="pagination-btn disabled">...</span>`; }
+  for (let i = start; i <= end; i++) html += `<button class="pagination-btn ${i === currentPage ? 'active' : ''}" onclick="changePage(${i})">${i}</button>`;
+  if (end < totalPages) { if (end < totalPages - 1) html += `<span class="pagination-btn disabled">...</span>`; html += `<button class="pagination-btn" onclick="changePage(${totalPages})">${totalPages}</button>`; }
+  html += `<button class="pagination-btn" onclick="changePage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}><i class="fas fa-chevron-left"></i></button>`;
+  el.innerHTML = html;
+}
+window.changePage = function (p) { if (p >= 1 && p <= _listPages) { currentPage = p; loadListPage(); } };
+window.toggleSortOrder = function () {
+  sortOrder = sortOrder === 'asc' ? 'desc' : 'asc';
+  const icon = document.querySelector('#sortToggle i'); if (icon) icon.className = sortOrder === 'asc' ? 'fas fa-sort-amount-down-alt' : 'fas fa-sort-amount-up-alt';
+  currentPage = 1; loadListPage();
+};
+window.changeItemsPerPage = function () {
+  const v = document.getElementById('itemsPerPage').value; itemsPerPage = v === 'all' ? 500 : parseInt(v); currentPage = 1; loadListPage();
+};
+window.setViewMode = function (mode) {
+  viewMode = mode;
+  document.querySelectorAll('.card-header .tabs .tab').forEach((b, i) => b.classList.toggle('active', (i === 0 && mode === 'table') || (i === 1 && mode === 'cards')));
+  renderData();
+};
+window.applyAdvancedSearch = async function () {
+  currentPage = 1;
+  await loadListPage();
+  const set = containerListState.set;
+  if (set && set.size) {
+    try {
+      const r = await DCHC.api.containerLookup([...set]);
+      containerListState.missing = r.missing || [];
+      showNotification(`حاويات القائمة: وُجد ${r.found} من ${set.size}` + (r.missing?.length ? ` - غير موجودة ${r.missing.length} (افتح 📋 لنسخها)` : ''), r.missing?.length ? 'warning' : 'success');
+    } catch {}
+  } else showNotification(`تم العثور على ${_listSummary ? _listSummary.count : 0} فاتورة`, 'success');
+};
+window.resetAdvancedSearch = function () {
+  document.querySelectorAll('#advancedSearchBody input, #advancedSearchBody select').forEach((e) => (e.value = ''));
+  containerListState.set = null; containerListState.missing = [];
+  currentPage = 1; loadListPage();
+};
+document.addEventListener('change', (e) => { if (e.target && e.target.id === 'sortSelect') { currentPage = 1; loadListPage(); } });
+window.addEventListener('dchc:refresh-list', () => { if (document.getElementById('dataViewContainer') && document.getElementById('advancedSearch')) loadListPage(); });
+
+/* ---- opening an invoice from the list ---- */
+async function hydrate(idx) {
+  const row = invoicesData[idx];
+  if (!row || row.charges) return row;
+  const d = await DCHC.api.invoice(row['final-number']);
+  const full = toLegacyInvoice(d);
+  Object.assign(row, { ...full, _viewed: row._viewed });
+  return row;
+}
+async function hydrateSelected() {
+  const idx = [...selectedInvoices];
+  if (idx.length > 200) { showNotification('يمكن تصدير 200 فاتورة كحد أقصى في المرة الواحدة', 'warning'); throw new Error('too many'); }
+  showProgress('جاري تجهيز الفواتير...');
+  for (let i = 0; i < idx.length; i += 8) await Promise.all(idx.slice(i, i + 8).map(hydrate));
+}
+function markViewedLocal(inv, on = true) {
+  const k = getInvoiceKey(inv);
+  if (on) viewedInvoices.add(k); else viewedInvoices.delete(k);
+  inv._viewed = on;
+  document.querySelectorAll(`tr[data-key="${CSS.escape(k)}"] .viewed-checkbox`).forEach((c) => (c.checked = on));
+}
+window.openFromList = async function (index) {
+  const row = await hydrate(index);
+  if (!row) return;
+  window.showInvoiceDetails(index);
+  if (curUser().userType && !curUser().isGuest && !row._viewed) { markViewedLocal(row); DCHC.api.setViewed([getInvoiceKey(row)]).catch(() => {}); }
+};
+window.handleRowClick = function (index, event) { if (event.target.type === 'checkbox') return; window.openFromList(index); };
+window.navigateInvoice = async function (dir) {
+  if (window.__standalone) { const L = window.__listNumbers || []; const k = L.indexOf(invoicesData[0]['final-number']); const t = k + (dir === 'prev' ? -1 : 1); if (k < 0 || t < 0 || t >= L.length) { showNotification(dir === 'prev' ? 'هذه أول فاتورة' : 'هذه آخر فاتورة', 'info'); return; } window.__openByNumber(L[t]); return; }
+  const t = selectedInvoiceIndex + (dir === 'prev' ? -1 : 1);
+  if (selectedInvoiceIndex < 0 || t < 0 || t >= invoicesData.length) { showNotification(dir === 'prev' ? 'هذه أول فاتورة' : 'هذه آخر فاتورة', 'info'); return; }
+  window.openFromList(t);
+};
+window.toggleInvoiceViewed = async function (key, isChecked) {
+  const inv = invoicesData.find((i) => getInvoiceKey(i) === key);
+  if (inv) markViewedLocal(inv, isChecked);
+  try { await DCHC.api.setViewed([key], !isChecked); } catch (e) { showNotification('تعذر حفظ حالة المعاينة', 'error'); }
+};
+/* standalone opening (from containers page etc.) keeps the list arrays intact */
+window.openLegacyInvoice = function (d) {
+  window.__standalone = true;
+  window.__saved = { invoicesData, filteredInvoices, selectedInvoiceIndex };
+  const inv = toLegacyInvoice(d); invoicesData = [inv]; filteredInvoices = [inv];
+  window.showInvoiceDetails(0);
+};
+const _closeOrig = window.closeModal;
+window.closeModal = function () {
+  _closeOrig();
+  if (window.__standalone && window.__saved) { ({ invoicesData, filteredInvoices, selectedInvoiceIndex } = window.__saved); window.__saved = null; }
+  window.__standalone = false;
+};
+
+/* bulk exports need the charge lines: fetch them for the selected rows first */
+['exportSelectedInvoices', 'exportSelectedInvoicesExcel', 'exportSelectedContainers'].forEach((n) => {
+  const o = window[n]; if (!o) return;
+  window[n] = async function (...a) { try { await hydrateSelected(); } catch { return; } hideProgress(); return o.apply(this, a); };
+});
+
+window.loadLogoFromDrive = () => window.loadLogo();
+window.loadCreditDataFromDrive = async () => { try { const r = await DCHC.api.credits(); creditData = r.credits || []; (r.viewedKeys || []).forEach((k) => viewedInvoices.add(k)); } catch { creditData = []; } };
+const _hs = window.hydrateSelected;
+window.exportSelectedReport = (function (o) { return async function () { if (!selectedInvoices.size) { showNotification('لم يتم تحديد أي فواتير', 'warning'); return; } try { await hydrateSelected(); } catch { return; } hideProgress(); return o.apply(this, arguments); }; })(window.exportSelectedReport);
+
+/** Customer picker of the advanced search: typeahead list of all accounts (one innerHTML write, so it stays fast with thousands). */
+async function fillCustomerList() {
+  try {
+    const list = await accountList();
+    const dl = document.getElementById('searchCustomerList'); if (!dl) return;
+    const e = (x) => String(x).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    dl.innerHTML = list.map((c) => `<option value="${e(c)}"></option>`).join('');
+  } catch (e) {}
+}

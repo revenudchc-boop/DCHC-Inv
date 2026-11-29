@@ -1162,8 +1162,9 @@ table tr:last-child td {
     display: flex;
     align-items: center;
     gap: 20px;
-    background: linear-gradient(135deg, #1e3c72, #2a5298);
-    color: white;
+    background: #dde3fc;
+    border: 2px solid #4361ee;
+    color: #1a1a1a;
     padding: 20px;
     border-radius: 10px;
     margin-bottom: 20px;
@@ -1208,8 +1209,9 @@ table tr:last-child td {
 }
 
 .invoice-header {
-    background: var(--primary);
-    color: white;
+    background: #fff;
+    border: 2px solid #4361ee;
+    color: #1a1a1a;
     padding: 20px;
     text-align: center;
     border-radius: 10px;
@@ -3383,3 +3385,55 @@ body > div[style*="position: absolute"][style*="left: -9999px"] .grand-total-row
 #reportContent table th {
     color: #ffffff !important;
 }
+/* QR landing: one invoice, read-only */
+body.qr-mode [onclick^="navigateInvoice"], body.qr-mode #invoiceModal .close-button, body.qr-mode .lang-toggle { display: none !important; }
+body.qr-mode { background: #f0f2f5; }
+body.qr-mode > *:not(#invoiceModal):not(#qrErr):not(script):not(#toastBox) { display: none !important; }
+
+
+.chips-field { grid-column: span 2; }
+.chips-box { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:4px 6px; border:1px solid var(--border, #cbd5e1); border-radius:8px; min-height:40px; background:var(--input-bg, transparent); transition:border-color .15s, box-shadow .15s; }
+.chips-box:hover { border-color:#4361ee99; }
+.chips-box:focus-within { border-color:#4361ee; box-shadow:0 0 0 3px #4361ee33; }
+.chips-box > span[id$="Chips"] { display:contents; }
+.chips-box .chips-in { flex:1 1 120px; min-width:120px; height:30px; border:none !important; outline:none; background:transparent; padding:0 6px; box-shadow:none !important; color:inherit; }
+.chips-box .btn { height:30px; padding:0 12px; margin:0; flex:none; }
+.chip { display:inline-flex; align-items:center; gap:4px; height:28px; background:#4361ee22; color:inherit; border:1px solid #4361ee66; border-radius:999px; padding:0 4px 0 10px; font-size:.9em; line-height:1; }
+[dir="rtl"] .chip, html[dir="rtl"] .chip { padding:0 10px 0 4px; flex-direction:row-reverse; }
+.chip b { cursor:pointer; font-size:1.15em; line-height:1; opacity:.6; width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; border-radius:50%; }
+.chip b:hover { opacity:1; color:#ef4444; background:#ef444422; }
+@media (max-width:640px){ .chips-field { grid-column: span 1; } }
+
+/* swapped looks: company block is blue (QR on a white tile), title bar is white with a thin frame (saves ink) */
+.invoice-company-header [id^="qrcode-container"] { background: #fff !important; padding: 8px !important; }
+.invoice-header, .invoice-header h2, .invoice-header p, .invoice-header span { color: #1a1a1a !important; }
+.credit-detail-title, .credit-detail-title h2, .credit-detail-title p { color: #1a1a1a !important; }
+/* light tint company block (saves ink); print keeps the tint exactly */
+.invoice-company-header, .credit-detail-header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.invoice-company-header, .invoice-company-header span { color: #1a1a1a !important; }
+.invoice-company-header h2 { color: #2f3fb8 !important; }
+.invoice-company-header i { color: #4361ee !important; }
+.credit-detail-header, .credit-detail-header p { color: #1a1a1a !important; }
+.credit-detail-header h2 { color: #b5179e !important; }
+@media print {
+    .invoice-company-header, .credit-detail-header { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    #invoicePrint .invoice-company-header, #invoicePrint .invoice-company-header * { color: #1a1a1a !important; }
+    #invoicePrint .invoice-company-header h2 { color: #2f3fb8 !important; }
+    #invoicePrint .invoice-company-header i { color: #4361ee !important; }
+    .credit-detail-header, .credit-detail-header * { color: #1a1a1a !important; }
+    .credit-detail-header h2 { color: #b5179e !important; }
+}
+
+/* Payments table: fit a laptop screen so the attachments and actions columns are visible without sideways scrolling */
+.pay-table{width:100%;table-layout:auto}
+.pay-table td,.pay-table th{padding:8px 6px;font-size:.82rem !important}
+.pay-table td:nth-child(2){white-space:normal;word-break:break-word;max-width:190px}
+.pay-table td:nth-child(1){white-space:nowrap}
+.table-container:has(.pay-table){overflow-x:auto}
+
+/* Data tables fit a laptop screen (1280-1366 px) so the last columns (pay button, totals) are not pushed off screen */
+#dataViewContainer table td,#dataViewContainer table th,
+.table-container table.data-table td,.table-container table.data-table th{padding:8px 4px !important;font-size:.78rem !important}
+#dataViewContainer table td:nth-child(6){white-space:normal;overflow-wrap:anywhere;min-width:120px}
+#dataViewContainer table td:nth-child(5),#dataViewContainer table td:nth-child(9){white-space:nowrap}
+.lang-en .pay-table td,.lang-en .pay-table th,.lang-en .table-container table.data-table td,.lang-en .table-container table.data-table th{padding:8px 3px !important;font-size:.76rem !important}

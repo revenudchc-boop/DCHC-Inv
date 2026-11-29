@@ -1,0 +1,132 @@
+        <div class="card" id="advancedSearch" style="margin-bottom:12px;">
+            <div class="card-header" onclick="toggleAdvancedSearch()" style="cursor:pointer;">
+                <h3><i class="fas fa-search"></i> بحث متقدم <i class="fas fa-chevron-down" id="searchToggleIcon"></i></h3>
+            </div>
+            <div class="card-body padded" id="advancedSearchBody" style="display:none;">
+                <!-- الصف الأول -->
+                <div class="search-row">
+                    <div class="search-field">
+                        <label><i class="fas fa-hashtag"></i> رقم الفاتورة النهائي</label>
+                        <input type="text" id="searchFinalNumber" placeholder="مثال: C25-22491">
+                    </div>
+                    <div class="search-field">
+                        <label><i class="fas fa-file-signature"></i> رقم المسودة</label>
+                        <input type="text" id="searchDraftNumber" placeholder="مثال: 263531">
+                    </div>
+                    <div class="search-field">
+                        <label><i class="fas fa-user-tie"></i> اسم العميل</label>
+                        <input type="text" id="searchCustomer" list="searchCustomerList" placeholder="الكل" autocomplete="off"><datalist id="searchCustomerList"></datalist>
+                    </div>
+                    <div class="search-field">
+                        <label><i class="fas fa-ship"></i> اسم السفينة</label>
+                        <input type="text" id="searchVessel" placeholder="اسم السفينة...">
+                    </div>
+                    <div class="search-field">
+                        <label><i class="fas fa-barcode"></i> رقم البوليصة</label>
+                        <input type="text" id="searchBlNumber" placeholder="رقم البوليصة...">
+                    </div>
+                </div>
+                <!-- الصف الثاني -->
+                <div class="search-row">
+                    <div class="search-field">
+                        <label><i class="fas fa-container-storage"></i> رقم الحاوية</label>
+                        <div style="display:flex;gap:6px;align-items:stretch;"><input type="text" id="searchContainer" placeholder="رقم حاوية، أو عدة أرقام بينها مسافة..." style="flex:1;min-width:0;"><button type="button" onclick="openContainerListDialog()" title="لصق قائمة حاويات" style="padding:0 12px;border-radius:10px;border:1px solid var(--border,#ccc);background:var(--bg-card,#fff);cursor:pointer;font-size:16px;">📋</button></div>
+                    </div>
+                    <div class="search-field">
+                        <label><i class="fas fa-tag"></i> الحالة</label>
+                        <select id="searchStatus">
+                            <option value="">الكل</option>
+                            <option value="viewed">تمت المعاينة ✓</option>
+                            <option value="not_viewed">لم تتم المعاينة ☐</option>
+                        </select>
+                    </div>
+                    <div class="search-field">
+                        <label><i class="fas fa-calendar"></i> من تاريخ</label>
+                        <input type="date" id="searchDateFrom">
+                    </div>
+                    <div class="search-field">
+                        <label><i class="fas fa-calendar"></i> إلى تاريخ</label>
+                        <input type="date" id="searchDateTo">
+                    </div>
+                    <div class="search-field">
+                        <label><i class="fas fa-tag"></i> نوع الفاتورة</label>
+                        <select id="searchInvoiceType">
+                            <option value="">الكل</option>
+                            <option value="cash">نقدي</option>
+                            <option value="postponed">أجل</option>
+                        </select>
+                    </div>
+                </div>
+                <!-- أزرار البحث -->
+                <div style="display:flex; gap:8px; margin-top:15px; justify-content:flex-end;">
+                    <button class="btn btn-primary btn-sm" onclick="applyAdvancedSearch()"><i class="fas fa-filter"></i> بحث</button>
+                    <button class="btn btn-outline btn-sm" onclick="resetAdvancedSearch()"><i class="fas fa-undo"></i> إعادة</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- شريط التحكم في العرض -->
+        <div class="card" style="margin-bottom:12px;">
+            <div class="card-header">
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <label style="font-size:0.8em; color:var(--text-muted);">عرض:</label>
+                    <div class="tabs">
+                        <button class="tab active" onclick="setViewMode('table')"><i class="fas fa-table"></i> جدول</button>
+                        <button class="tab" onclick="setViewMode('cards')"><i class="fas fa-th-large"></i> بطاقات</button>
+                    </div>
+                    <label style="font-size:0.8em; color:var(--text-muted); margin-right:10px;">عدد:</label>
+                    <select id="itemsPerPage" onchange="changeItemsPerPage()" style="padding:6px 10px; border-radius:6px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-family:'Cairo';">
+                        <option value="10">10</option>
+                        <option value="25" selected>25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                        <option value="all">الكل (حتى 500)</option>
+                    </select>
+                    <label style="font-size:0.8em; color:var(--text-muted); margin-right:10px;">ترتيب:</label>
+                    <select id="sortSelect" onchange="document.getElementById('sortSelect').dispatchEvent(new Event('change'))" style="padding:6px 10px; border-radius:6px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-family:'Cairo';">
+                        <option value="final-number">الرقم النهائي</option>
+                        <option value="total-total">الإجمالي</option>
+                        <option value="payee-customer-id">العميل</option>
+                        <option value="key-word1">السفينة</option>
+                        <option value="created">تاريخ الإنشاء</option>
+                    </select>
+                    <button class="btn-icon" id="sortToggle" onclick="toggleSortOrder()" style="width:34px; height:34px;"><i class="fas fa-sort-amount-down-alt"></i></button>
+                </div>
+            </div>
+        </div>
+
+        <!-- منطقة عرض البيانات -->
+        <div class="card">
+            <div class="card-header">
+                <h3 id="dataViewTitle"><i class="fas fa-table"></i> قائمة الفواتير</h3>
+                <span style="font-size:0.72em; color:var(--text-muted);" id="dataViewInfo"></span>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive" id="dataViewContainer">
+                    <div class="no-data"><i class="fas fa-inbox"></i><p>لم يتم تحميل بيانات بعد</p></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- الترقيم -->
+        <div class="pagination" id="pagination"></div>
+		<div id="reportsContainer" style="display: none;">
+			<div class="card">
+				<div class="card-header">
+					<h2 id="reportTitle">التقارير</h2>
+					<div style="display:flex; gap:8px;">
+						<button class="btn btn-primary btn-sm" onclick="exportReportPDF()"><i class="fas fa-file-pdf"></i> PDF</button>
+						<button class="btn btn-outline btn-sm" onclick="exportReportExcel()"><i class="fas fa-file-excel"></i> Excel</button>
+						<button class="btn btn-outline btn-sm" onclick="closeReports()"><i class="fas fa-times"></i> إغلاق</button>
+					</div>
+				</div>
+				<!-- ✅ تبويبات التقارير -->
+				<div class="reports-tabs" style="padding:10px; display:flex; gap:8px; flex-wrap:wrap;">
+					<button class="report-tab active" onclick="showReports('daily')">التقارير اليومية</button>
+					<button class="report-tab" onclick="showReports('monthly')">التقارير الشهرية</button>
+					<button class="report-tab" onclick="showReports('customer')">تقارير العملاء</button>
+					<button class="report-tab" onclick="showReports('vessel')">تقارير السفن</button>
+				</div>
+				<div class="card-body padded" id="reportContent"></div>
+			</div>
+		</div>
