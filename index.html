@@ -104,6 +104,8 @@
     <div class="topbar-right">
       <button class="btn btn-outline btn-sm lang-toggle" type="button" title="Language / اللغة">English</button>
       <button class="btn btn-outline btn-sm theme-toggle" id="themeToggle"><i class="fas fa-moon"></i></button>
+      <button class="btn btn-outline btn-sm" type="button" id="newsToggleBtn" title="إظهار/إخفاء الأخبار" onclick="(function(){var n=document.getElementById('newsBarContainer');if(n)n.style.display=(n.style.display==='none'?'flex':'none')})()"><i class="fas fa-newspaper"></i></button>
+      <button class="btn btn-outline btn-sm" type="button" id="reloadBtn" title="تحديث" onclick="location.reload()"><i class="fas fa-sync-alt"></i></button>
     </div>
   </div>
   <div id="newsBarContainer" class="news-bar"><div class="news-dot"></div><div class="news-ticker" id="newsTicker"><div class="news-ticker-content" id="newsTickerContent"></div></div></div>
