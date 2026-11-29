@@ -1113,7 +1113,7 @@ function renderPaymentsView() {
                             </tr></thead>
                             <tbody>
                                 ${p.linkedInvoices.map(key => {
-                                    const inv = invoicesData.find(i => getInvoiceKey(i) === key);
+                                    const inv = findLinkedInvoice(key);
                                     if (inv) {
                                         const currency = inv['currency'] || 'EGP';
                                         const exRate = inv['flex-string-06'] || 48.0215;
@@ -1527,7 +1527,7 @@ window.showPaymentInvoices = function(paymentId) {
                 <tbody>`;
     
     payment.linkedInvoices.forEach(key => {
-        const inv = invoicesData.find(i => getInvoiceKey(i) === key);
+        const inv = findLinkedInvoice(key);
         if (inv) {
             const total = (inv['total-total'] || 0) + ((inv['final-number'] || '').startsWith('P') ? 0 : 5);
             html += `<tr>

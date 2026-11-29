@@ -121,3 +121,28 @@ document.addEventListener('keydown', (e) => {
   if (m.id === 'modal') { document.getElementById('modal').classList.remove('show'); return; }
   const c = m.querySelector('.close-button'); if (c) c.click(); else { m.style.display = 'none'; m.classList.remove('show'); }
 });
+
+/* linked invoices of a payment may not be in the loaded list (other type / page): fetch them by number and cache */
+window.__linkCache = window.__linkCache || {};
+window.findLinkedInvoice = function (key) {
+  return invoicesData.find((i) => getInvoiceKey(i) === key) || window.__linkCache[key] || null;
+};
+(function () {
+  const orig = window.renderPaymentsView; if (!orig) return;
+  let busy = false;
+  window.renderPaymentsView = function () {
+    const r = orig.apply(this, arguments);
+    try {
+      const keys = new Set();
+      (paymentsData || []).forEach((p) => (p.linkedInvoices || []).forEach((k) => { if (!window.findLinkedInvoice(k) && !(k in window.__linkCache)) keys.add(k); }));
+      if (keys.size && !busy) {
+        busy = true;
+        Promise.all([...keys].slice(0, 60).map(async (k) => {
+          try { window.__linkCache[k] = window.toLegacyInvoice(await DCHC.api.invoice(k.split('|')[0])); }
+          catch { window.__linkCache[k] = null; }
+        })).then(() => { busy = false; try { orig.apply(window, []); } catch {} });
+      }
+    } catch {}
+    return r;
+  };
+})();
