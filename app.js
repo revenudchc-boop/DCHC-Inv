@@ -70,6 +70,7 @@ async function doGuest() {
 async function logout() {
   try { await api.logout(); } catch {}
   ME = null;
+  try { viewedInvoices.clear(); } catch {} // ticks belong to the signed-in user only; never carry them to the next login in the same page
   showLogin('', 'info');
 }
 

@@ -11,7 +11,7 @@ window.mountCredits = async function () {
   currentCreditSortField = 'date'; currentCreditSortOrder = 'desc'; currentCreditPage = 1; viewModeCredit = 'table';
   selectedCreditNotes = new Set();
   document.getElementById('dataViewContainer').innerHTML = '<div style="text-align:center;padding:40px;"><i class="fas fa-spinner fa-spin"></i></div>';
-  try { const r = await DCHC.api.credits(); creditData = r.credits || []; (r.viewedKeys || []).forEach((k) => viewedInvoices.add(k)); } catch (e) { creditData = []; showNotification('تعذر تحميل إشعارات الخصم', 'error'); }
+  try { const r = await DCHC.api.credits(); creditData = r.credits || []; [...viewedInvoices].forEach((k) => { if (String(k).startsWith('credit_')) viewedInvoices.delete(k); }); (r.viewedKeys || []).forEach((k) => viewedInvoices.add(k)); } catch (e) { creditData = []; showNotification('تعذر تحميل إشعارات الخصم', 'error'); }
   filterCreditData();
   setViewMode('table');
 };

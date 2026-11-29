@@ -179,7 +179,7 @@ window.closeModal = function () {
 });
 
 window.loadLogoFromDrive = () => window.loadLogo();
-window.loadCreditDataFromDrive = async () => { try { const r = await DCHC.api.credits(); creditData = r.credits || []; (r.viewedKeys || []).forEach((k) => viewedInvoices.add(k)); } catch { creditData = []; } };
+window.loadCreditDataFromDrive = async () => { try { const r = await DCHC.api.credits(); creditData = r.credits || []; [...viewedInvoices].forEach((k) => { if (String(k).startsWith('credit_')) viewedInvoices.delete(k); }); (r.viewedKeys || []).forEach((k) => viewedInvoices.add(k)); } catch { creditData = []; } };
 const _hs = window.hydrateSelected;
 window.exportSelectedReport = (function (o) { return async function () { if (!selectedInvoices.size) { showNotification('لم يتم تحديد أي فواتير', 'warning'); return; } try { await hydrateSelected(); } catch { return; } hideProgress(); return o.apply(this, arguments); }; })(window.exportSelectedReport);
 
