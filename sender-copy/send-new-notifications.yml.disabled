@@ -1,0 +1,38 @@
+# DISABLED COPY of the live workflow in repo DCHC. This file is not in .github/workflows, so it never runs.
+name: send-new-notifications
+# Runs every 10 minutes at off-peak minutes (:02, :12, ...) because GitHub delays or skips busy */5 slots. Invoices and credit notes both go out each run. The send switch lives in the app database (app_meta sending_enabled).
+on: {}   # DISABLED COPY: no schedule, no manual trigger. To switch on: move to .github/workflows/, restore the triggers from the live copy in DCHC.
+permissions:
+  contents: read
+concurrency:
+  group: send-new-notifications
+  cancel-in-progress: false
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: npm install --no-audit --no-fund
+        working-directory: sender
+      - run: node send-outbox.mjs
+        working-directory: sender
+        env:
+          COUNTS_ONLY: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.auto != '1' && '1' || '' }}
+          SUMMARY_TEST: ${{ github.event.inputs.summary_test }}
+          ITEM_ID: ${{ github.event.inputs.item_id }}
+          TEST_TO: ${{ github.event.inputs.test_to }}
+          WORKER_URL: ${{ secrets.WORKER_URL }}
+          OUTBOX_TOKEN: ${{ secrets.OUTBOX_TOKEN }}
+          EMAIL_USER: ${{ secrets.EMAIL_USER }}
+          EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      - name: alert on failure
+        if: failure()
+        run: |
+          curl -s -o /dev/null "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" --data-urlencode "chat_id=${TG_CHAT}" --data-urlencode "text=⚠️ فشل تشغيل إرسال الإشعارات (GitHub Actions)"
+        env:
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}

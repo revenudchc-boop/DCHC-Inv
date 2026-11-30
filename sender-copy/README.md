@@ -1,0 +1,1 @@
+Disabled copy of the email sender (live one runs from repo DCHC). No secrets are stored here. Nothing here runs: the workflow file is outside .github/workflows and has no triggers. Switch-over happens only on the owner's OK.
