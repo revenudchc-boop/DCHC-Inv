@@ -559,14 +559,12 @@ async function loadFiles() {
         <div class="stat-card"><div class="stat-value">${n0(r.rows.reduce((s, x) => s + (x.charges || 0), 0))}</div><div class="stat-label">بند رسوم</div></div>
       </div>
       <div class="table-responsive"><table class="data-table">
-      <thead><tr><th>الملف</th><th>من</th><th>إلى</th><th>فواتير (الآن)</th><th>نطاق الأرقام</th><th>رسوم (آخر رفع)</th><th>تاريخ التحميل</th><th>البصمة</th><th></th></tr></thead>
+      <thead><tr><th>الملف</th><th>من</th><th>إلى</th><th>فواتير (الآن)</th><th>نطاق الأرقام</th><th>رسوم (آخر رفع)</th><th>تاريخ التحميل</th><th>البصمة</th></tr></thead>
       <tbody>${r.rows.map((x) => `<tr>
         <td><strong>${esc(x.name)}</strong></td><td>${esc(x.dateFrom || x.firstDate || '')}</td><td>${esc(x.dateTo || x.lastDate || '')}</td>
         <td><strong>${n0(x.inDb != null ? x.inDb : x.invoices)}</strong></td><td style="font-size:.8em;white-space:nowrap">${(x.ranges || []).map(esc).join('<br>')}</td><td>${n0(x.charges)}</td><td>${esc((x.loadedAt || '').slice(0, 19).replace('T', ' '))}</td>
         <td><code title="${esc(x.sha || '')}">${esc((x.sha || '').slice(0, 10))}</code></td>
-        <td><button class="btn btn-sm btn-outline" data-del="${esc(x.name)}"><i class="fas fa-trash"></i></button></td>
       </tr>`).join('')}</tbody></table></div>`;
-    box.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => deleteFile(b.dataset.del)));
     const doFind = async () => {
       const out = box.querySelector('#fileFindOut'), v = box.querySelector('#fileFind').value.trim(); if (!v) return;
       try {
@@ -581,16 +579,7 @@ async function loadFiles() {
   }
 }
 
-async function deleteFile(name) {
-  if (!confirm(`حذف الملف ${name} وكل فواتيره؟ لا يمكن التراجع.`)) return;
-  try {
-    const r = await api.call(`/api/admin/files/${encodeURIComponent(name)}`, { method: 'DELETE' });
-    log(`تم حذف ${name} (${n0(r.removedInvoices)} فاتورة)`, 'success');
-    await loadFiles();
-  } catch (e) {
-    log(`فشل حذف ${name}: ${e.message}`, 'error');
-  }
-}
+// File delete button removed on purpose (owner decision); the Worker refuses DELETE /api/admin/files/<name>.
 
 function log(msg, kind = 'info') {
   const box = $('#uploadLog');
