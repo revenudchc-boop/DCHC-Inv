@@ -134,6 +134,11 @@ async function route() {
       $('[data-nav="admin-news"]')?.classList.add('active');
       $('#pageTitle').textContent = 'شريط الأخبار';
       await renderAdminNews();
+    } else if (path === 'admin/activity') {
+      if (ME.userType !== 'admin') { location.hash = '#invoices?type=cash'; return; }
+      $('[data-nav="admin-activity"]')?.classList.add('active');
+      $('#pageTitle').textContent = 'نشاط المستخدمين';
+      await renderAdminActivity();
     } else if (path === 'admin/users') {
       $('[data-nav="admin-users"]')?.classList.add('active');
       $('#pageTitle').textContent = 'المستخدمون';
@@ -881,4 +886,44 @@ async function bootQR(inv, draft) {
   } catch {
     showLogin('', 'info');
   }
+})();
+
+/* ---- admin-only activity screen ---- */
+async function renderAdminActivity() {
+  const view = $('#view');
+  let d;
+  try { d = await api.call('/api/admin/activity'); } catch (e) { view.innerHTML = `<div class="no-data">خطأ: ${esc(e.message)}</div>`; return; }
+  const fmt = (t) => t ? new Date(t).toLocaleString('ar-EG') : '-';
+  const ago = (t) => { if (!t) return '-'; const m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 60000)); return m < 1 ? 'الآن' : m < 60 ? `منذ ${m} د` : m < 1440 ? `منذ ${Math.round(m / 60)} س` : `منذ ${Math.round(m / 1440)} يوم`; };
+  const EV = { login: 'دخول', guest_login: 'دخول زائر', invoice: 'فتح فاتورة', statement: 'كشف حساب', report: 'تقرير', export: 'تصدير', payment: 'سداد' };
+  const th = (a) => `<tr>${a.map((x) => `<th>${x}</th>`).join('')}</tr>`;
+  const td = (a) => `<tr>${a.map((x) => `<td>${x}</td>`).join('')}</tr>`;
+  const active = d.activeNow.length ? d.activeNow.map((x) => `<span class="chip" style="display:inline-block;background:#dcfce7;color:#166534;border-radius:14px;padding:3px 10px;margin:2px;">${esc(x.username)} <small>(${ago(x.lastSeen)})</small></span>`).join('') : '<span style="color:#64748b;">لا أحد خلال آخر 5 دقائق</span>';
+  view.innerHTML = `
+  <div class="card"><div class="card-header"><h3><i class="fas fa-circle" style="color:#16a34a;font-size:11px;"></i> نشط الآن (آخر 5 دقائق)</h3><button class="btn btn-secondary" id="actRefresh"><i class="fas fa-sync"></i> تحديث</button></div><div class="card-body">${active}</div></div>
+  <div class="card" style="margin-top:14px;"><div class="card-header"><h3><i class="fas fa-users"></i> ملخص المستخدمين (آخر ${d.days} يوم)</h3></div><div class="card-body" style="overflow:auto;"><table class="data-table" style="width:100%;">
+    ${th(['المستخدم', 'النوع', 'آخر دخول', 'آخر ظهور', 'مرات الدخول', 'دخول فاشل', 'فواتير فُتحت', 'آخر فاتورة', 'كشوف/تقارير', 'تصدير', 'سداد'])}
+    ${d.users.map((u) => td([esc(u.username), esc(u.userType), fmt(u.lastLogin), u.lastSeen ? ago(u.lastSeen) : '-', u.logins, u.failedLogins ? `<b style="color:#dc2626;">${u.failedLogins}</b>` : 0, u.invoices, u.lastInvoice ? ago(u.lastInvoice) : '-', u.statements, u.exports, u.payments])).join('')}
+  </table></div></div>
+  <div class="card" style="margin-top:14px;"><div class="card-header"><h3><i class="fas fa-key"></i> سجل محاولات الدخول (آخر 200، يُحفظ 90 يومًا)</h3></div><div class="card-body" style="overflow:auto;max-height:420px;"><table class="data-table" style="width:100%;">
+    ${th(['الوقت', 'المستخدم', 'النوع', 'النتيجة', 'IP (مختصر)'])}
+    ${d.attempts.map((a) => td([fmt(a.ts), esc(a.username || '-'), EV[a.event] || a.event, a.ok ? '<span style="color:#16a34a;">نجح</span>' : '<span style="color:#dc2626;">فشل</span>', esc(a.ip || '')])).join('') || td(['<span style="color:#64748b;">لا يوجد بعد</span>', '', '', '', ''])}
+  </table></div></div>
+  <div class="card" style="margin-top:14px;"><div class="card-header"><h3><i class="fas fa-list"></i> آخر 100 نشاط</h3></div><div class="card-body" style="overflow:auto;max-height:420px;"><table class="data-table" style="width:100%;">
+    ${th(['الوقت', 'المستخدم', 'النشاط', 'المرجع'])}
+    ${d.events.map((a) => td([fmt(a.ts), esc(a.username || '-'), EV[a.event] || a.event, esc(a.ref || '')])).join('') || td(['<span style="color:#64748b;">لا يوجد بعد</span>', '', '', ''])}
+  </table></div></div>`;
+  $('#actRefresh').onclick = () => renderAdminActivity();
+}
+/* every Excel/PDF export tells the server once (kind only, no file name, no content) */
+(function hookExports() {
+  let tries = 0;
+  const ping = (kind) => { try { api.call('/api/activity-ping', { method: 'POST', body: { kind } }).catch(() => {}); } catch {} };
+  const t = setInterval(() => {
+    tries++;
+    const x = window.XLSX, J = window.jspdf && window.jspdf.jsPDF;
+    if (x && x.writeFile && !window.__actX) { window.__actX = 1; const o = x.writeFile.bind(x); x.writeFile = function () { ping('xlsx'); return o.apply(this, arguments); }; }
+    if (J && J.API && J.API.save && !window.__actP) { window.__actP = 1; const o = J.API.save; J.API.save = function () { ping('pdf'); return o.apply(this, arguments); }; }
+    if (tries > 60) clearInterval(t);
+  }, 1000);
 })();
