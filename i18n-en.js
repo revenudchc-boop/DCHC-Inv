@@ -14,8 +14,17 @@
   function build() {
     RE = new RegExp('(?<![\\u0600-\\u06FF])(?:' + keys.filter((k) => k.trim().length >= 2).map((k) => esc(k.trim())).join('|') + ')(?![\\u0600-\\u06FF])', 'g');
   }
+  // English view: Latin digits and separators (Arabic-Indic digits sit inside the Arabic range, so they are caught here too)
+  const DIG = (s) => s.replace(/[\u0660-\u0669]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, (d) => d.charCodeAt(0) - 0x6F0).replace(/\u066B/g, '.').replace(/\u066C/g, ',').replace(/\u200f/g, '');
+  // dates and numbers written with the 'ar' locale come out English (en-GB: 29/11/2026, 29 November 2026) while the English view is on
+  const loc = (l) => (lang === 'en' && typeof l === 'string' && /^ar/i.test(l) ? 'en-GB' : l);
+  for (const m of ['toLocaleDateString', 'toLocaleString', 'toLocaleTimeString']) {
+    const o = Date.prototype[m]; Date.prototype[m] = function (l, ...r) { return o.call(this, loc(l), ...r); };
+  }
+  { const o = Number.prototype.toLocaleString; Number.prototype.toLocaleString = function (l, ...r) { return o.call(this, loc(l), ...r); }; }
   function tr(s) {
     if (lang !== 'en' || typeof s !== 'string' || !AR.test(s)) return s;
+    s = DIG(s); if (!AR.test(s)) return s;
     const t = s.trim();
     if (exact.has(t)) return s.replace(t, exact.get(t));
     if (!RE) build();
