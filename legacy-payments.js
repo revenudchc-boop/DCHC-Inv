@@ -137,7 +137,7 @@ function loadUnpaidInvoicesForPayment() {
         if (p.linkedInvoices && Array.isArray(p.linkedInvoices)) {
             p.linkedInvoices.forEach(key => {
                 if (p.status === 'confirmed' || p.isOpeningBalance) {
-                    const amountPerInvoice = p.linkedInvoices.length > 0 ? p.amount / p.linkedInvoices.length : p.amount;
+                    const amountPerInvoice = paymentShareForInvoice(p, key);
                     if (!invoicePaidAmounts[key]) invoicePaidAmounts[key] = 0;
                     invoicePaidAmounts[key] += amountPerInvoice;
                 }
@@ -1404,7 +1404,7 @@ window.quickPayInvoice = async function(invoiceKey, customerId, totalAmount, cur
     paymentsData.forEach(p => {
         if (p.status === 'confirmed' || p.isOpeningBalance) {
             if (p.linkedInvoices && Array.isArray(p.linkedInvoices) && p.linkedInvoices.includes(invoiceKey)) {
-                const amountPerInvoice = p.linkedInvoices.length > 0 ? p.amount / p.linkedInvoices.length : p.amount;
+                const amountPerInvoice = paymentShareForInvoice(p, invoiceKey);
                 totalPaid += amountPerInvoice;
             }
         }
@@ -1478,6 +1478,21 @@ window.quickPayInvoice = async function(invoiceKey, customerId, totalAmount, cur
     isQuickPayment = false;
 };
 
+/* How much of a confirmed payment belongs to ONE linked invoice.
+ * The payment stores what each invoice needed when it was paid (invoiceAmounts). Use that: paying several invoices together at full value marks each of them fully paid.
+ * If the payment covers less than the sum (a partial payment) every invoice gets the same share of its own amount.
+ * Old records without invoiceAmounts keep the old equal split. */
+function paymentShareForInvoice(p, key) {
+    const ia = p && p.invoiceAmounts;
+    const mine = ia && typeof ia === 'object' ? parseFloat(ia[key]) : NaN;
+    if (mine > 0) {
+        const sum = Object.values(ia).reduce((a, v) => a + (parseFloat(v) || 0), 0);
+        const ratio = sum > 0 ? Math.min(1, (parseFloat(p.amount) || 0) / sum) : 1;
+        return mine * ratio;
+    }
+    return p.linkedInvoices && p.linkedInvoices.length > 0 ? p.amount / p.linkedInvoices.length : p.amount;
+}
+
 // حساب حالة السداد لفاتورة
 function getInvoicePaymentStatus(invoiceKey, customerId) {
     if (!paymentsData || paymentsData.length === 0) {
@@ -1491,7 +1506,7 @@ function getInvoicePaymentStatus(invoiceKey, customerId) {
     paymentsData.forEach(p => {
         if (p.linkedInvoices && Array.isArray(p.linkedInvoices) && p.linkedInvoices.includes(invoiceKey)) {
             if (p.status === 'confirmed' || p.isOpeningBalance) {
-                const amountPerInvoice = p.linkedInvoices.length > 0 ? p.amount / p.linkedInvoices.length : p.amount;
+                const amountPerInvoice = paymentShareForInvoice(p, invoiceKey);
                 totalPaid += amountPerInvoice;
             } else if (p.status === 'pending') {
                 hasPending = true;
