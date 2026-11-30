@@ -174,7 +174,7 @@ window.findLinkedInvoice = function (key) {
           <button class="btn btn-secondary" id="pwpLater">ذكرني لاحقا</button>
           <button class="btn btn-secondary" id="pwpSkip">تخطي</button></div></div></div>`;
       document.body.appendChild(ov);
-      ov.querySelector('#pwpChange').onclick = async () => { await mark('done'); ov.remove(); window.showChangePassword && window.showChangePassword(); };
+      ov.querySelector('#pwpChange').onclick = async () => { ov.remove(); window.showChangePassword && window.showChangePassword(); };
       ov.querySelector('#pwpLater').onclick = async () => { await mark('later'); ov.remove(); };
       ov.querySelector('#pwpSkip').onclick = async () => { await mark('done'); ov.remove(); };
     }, 600);
