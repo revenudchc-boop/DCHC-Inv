@@ -1,6 +1,10 @@
-/* Defensive: a number that arrives as text (e.g. an exchange rate from the data) must not crash .toFixed(). null/'N/A' become 0 like parseFloat(x)||0. */
-if (!String.prototype.toFixed) String.prototype.toFixed = function (d) { return (parseFloat(this) || 0).toFixed(d); };
 /* Globals the ported old-site code expects, plus the adapter from the new API shape to the old invoice shape. */
+/* The old site turned the exchange rate into a number when it loaded an invoice: a valid number stays, otherwise 1 for a postponed EGP invoice and 48.0215 for the rest. The new API sends null, so do the same here and every old screen sees what it always saw. */
+window.oldRate = function (rate, finalNumber, currency) {
+  const n = parseFloat(rate);
+  if (rate && rate !== 'N/A' && !isNaN(n)) return n;
+  return (/^p/i.test(String(finalNumber || '')) && currency === 'EGP') ? 1 : 48.0215;
+};
 var invoicesData = [], filteredInvoices = [], selectedInvoiceIndex = -1, currentDisplayType = 'invoice';
 var currentSortField = 'finalized-date', sortOrder = 'desc', viewedInvoices = new Set();
 var currentUser = null, creditData = [], selectedInvoices = new Set();
@@ -31,12 +35,12 @@ window.toLegacyInvoice = function (d) {
       containerNumbers: c.container ? [c.container] : [], taxes: [],
     };
   });
-  const rate = i.ex_rate;
+  const rate = window.oldRate(i.ex_rate, i.final_number, i.currency);
   return {
     'final-number': i.final_number, 'draft-number': i.draft_number, 'finalized-date': i.finalized_date, status: i.status,
     currency: i.currency, 'payee-customer-id': i.payee_customer, 'contract-customer-id': i.contract_customer,
     'key-word1': i.vessel, 'key-word2': i.bl_number, 'key-word3': i.line_operator, 'source-file': i.source_file || null,
-    'flex-string-06': rate == null ? 'N/A' : rate, 'flex-date-02': i.flex_d02,
+    'flex-string-06': rate, 'flex-date-02': i.flex_d02,
     'total-charges': Number(i.total_charges) || 0, 'total-taxes': Number(i.total_taxes) || 0,
     'total-total': Number(i.total_total) || 0, 'total-paid': Number(i.total_paid) || 0, 'total-owed': Number(i.total_owed) || 0,
     'total-discounts': Number(i.total_discounts) || 0, 'facility-name': i.facility_name,

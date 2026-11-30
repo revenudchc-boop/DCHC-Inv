@@ -158,7 +158,7 @@ function loadUnpaidInvoicesForPayment() {
         
         // ✅ حساب المبلغ بالعملة الأصلية
         const currency = inv['currency'] || 'EGP';
-        const exRate = parseFloat(inv['flex-string-06']) || 48.0215;
+        const exRate = inv['flex-string-06'] || 48.0215;
         const originalTotal = inv['total-total'] || 0;
         const martyr = (inv['final-number'] || '').startsWith('P') ? 0 : 5;
         
@@ -631,7 +631,7 @@ async function buildAccountStatement(invoices, payments, accountId, dateFrom, da
         if (dateTo && invDate > dateTo) return;
         
         const currency = inv['currency'] || 'EGP';
-        const exRate = parseFloat(inv['flex-string-06']) || 48.0215;
+        const exRate = inv['flex-string-06'] || 48.0215;
         const total = (inv['total-total'] || 0) + ((inv['final-number'] || '').startsWith('P') ? 0 : 5);
         let amount = (currency === 'USAD') ? total / exRate : total;
         let curr = (currency === 'USAD') ? 'USD' : 'EGP';
@@ -731,7 +731,7 @@ async function buildAccountStatement(invoices, payments, accountId, dateFrom, da
             const invDate = (inv['finalized-date'] || inv['created'] || '').slice(0, 10);
             if (invDate && invDate >= userStartDate && invDate < dateFrom) {
                 const currency = inv['currency'] || 'EGP';
-                const exRate = parseFloat(inv['flex-string-06']) || 48.0215;
+                const exRate = inv['flex-string-06'] || 48.0215;
                 const total = (inv['total-total'] || 0) + ((inv['final-number'] || '').startsWith('P') ? 0 : 5);
                 let amount = (currency === 'USAD') ? total / exRate : total;
                 tempBalance -= amount;
@@ -1116,7 +1116,7 @@ function renderPaymentsView() {
                                     const inv = findLinkedInvoice(key);
                                     if (inv) {
                                         const currency = inv['currency'] || 'EGP';
-                                        const exRate = parseFloat(inv['flex-string-06']) || 48.0215;
+                                        const exRate = inv['flex-string-06'] || 48.0215;
                                         const total = (inv['total-total'] || 0) + ((inv['final-number'] || '').startsWith('P') ? 0 : 5);
                                         const invDate = (inv['finalized-date'] || inv['created'] || '').slice(0, 10);
                                         const voyageDate = inv['flex-date-02'] ? inv['flex-date-02'].slice(0, 10) : '-';

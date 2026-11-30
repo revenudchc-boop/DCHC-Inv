@@ -165,7 +165,7 @@ window.exportContainerDetails = async function(groupIndex) {
     if (!charge?.containerNumbers?.length) return;
 
     showProgress('جاري تجهيز بيانات التصدير...', 30);
-    const exRate = parseFloat(inv['flex-string-06']) || 48.0215;
+    const exRate = inv['flex-string-06'] || 48.0215;
     const currency = inv['currency'] || 'EGP';
     const exportData = [
         ['تقرير تفاصيل الحاويات'],
@@ -459,7 +459,7 @@ window.showInvoiceDetails = function(index) {
     const currency = inv['currency'] || 'EGP';
     
     // معالجة سعر الصرف - للفواتير الآجلة فقط
-    let exRate = parseFloat(inv['flex-string-06']) || 48.0215;
+    let exRate = inv['flex-string-06'] || 48.0215;
     
     if (isPostponed) {
         // الفواتير الآجلة: نتحقق من صحة سعر الصرف
@@ -1257,7 +1257,7 @@ window.exportInvoiceExcel = function() {
     }
 	const inv = invoicesData[selectedInvoiceIndex];
     if (!inv) return;
-    const exRate = parseFloat(inv['flex-string-06']) || 48.0215;
+    const exRate = inv['flex-string-06'] || 48.0215;
     const martyr = 5;
     const isPostponed = (inv['final-number'] || '').startsWith('P') || (inv['final-number'] || '').startsWith('p');
     const currency = inv['currency'] || 'EGP';
@@ -1359,7 +1359,7 @@ function renderTableView(data) {
         const draftNum = inv['draft-number'] || '';
         const invoiceTypeDisplay = finalNum.startsWith('P') || finalNum.startsWith('p') ? 'أجل' : 'نقدي';
         const currency = inv['currency'] || 'EGP';
-        const exRate = parseFloat(inv['flex-string-06']) || 48.0215;
+        const exRate = inv['flex-string-06'] || 48.0215;
         const totalOriginal = inv['total-total'] || 0;
         let displayAmount, displayCurrency;
         if (currency === 'USAD') {

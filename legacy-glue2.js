@@ -12,7 +12,7 @@ function updateSidebarActive() {}
 function lightInvoice(r) {
   return {
     'final-number': r.finalNumber, 'draft-number': r.draftNumber, 'finalized-date': r.finalizedDate, created: r.created,
-    currency: r.currency, 'payee-customer-id': r.payee, 'contract-customer-id': r.contract, 'flex-string-06': r.exRate == null ? 'N/A' : r.exRate,
+    currency: r.currency, 'payee-customer-id': r.payee, 'contract-customer-id': r.contract, 'flex-string-06': window.oldRate(r.exRate, r.finalNumber, r.currency),
     'flex-date-02': r.voyage, 'key-word1': r.vessel, 'total-total': Number(r.total) || 0,
   };
 }

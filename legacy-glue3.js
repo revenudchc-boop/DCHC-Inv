@@ -6,7 +6,7 @@ function toListInvoice(r) {
   return {
     'final-number': r.finalNumber, 'draft-number': r.draftNumber, 'finalized-date': r.finalizedDate, created: r.created,
     currency: r.currency, 'payee-customer-id': r.payeeCustomer, 'contract-customer-id': r.contractCustomer,
-    'key-word1': r.vessel, 'key-word2': r.blNumber, 'flex-string-06': r.exRate == null ? 'N/A' : r.exRate, 'flex-date-02': r.voyage,
+    'key-word1': r.vessel, 'key-word2': r.blNumber, 'flex-string-06': window.oldRate(r.exRate, r.finalNumber, r.currency), 'flex-date-02': r.voyage,
     'total-total': Number(r.total) || 0, 'total-taxes': Number(r.taxes) || 0, 'total-charges': Number(r.charges) || 0, 'total-owed': Number(r.owed) || 0, _viewed: !!r.viewed, charges: null,
   };
 }
