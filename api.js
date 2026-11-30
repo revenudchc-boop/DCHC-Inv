@@ -262,10 +262,10 @@ export class Api {
   paymentAction(body) { return this.call('/api/payments', { method: 'POST', body }); }
   paymentFiles(paymentId, fileId) { return this.call('/api/payment-files?payment=' + encodeURIComponent(paymentId) + (fileId ? '&file=' + encodeURIComponent(fileId) : '')); }
   async importCredits(credits, { chunkSize = 100 } = {}) {
-    const t = { new: 0, changed: 0, unchanged: 0 };
+    const t = { new: 0, changed: 0, unchanged: 0, skipped: 0 };
     for (let i = 0; i < credits.length; i += chunkSize) {
       const r = await this.call('/api/admin/credits', { method: 'POST', body: { credits: credits.slice(i, i + chunkSize) } });
-      t.new += r.new || 0; t.changed += r.changed || 0; t.unchanged += r.unchanged || 0;
+      t.new += r.new || 0; t.changed += r.changed || 0; t.unchanged += r.unchanged || 0; t.skipped += r.skipped || 0;
     }
     return { credits: credits.length, ...t };
   }

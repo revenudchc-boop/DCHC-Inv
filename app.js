@@ -538,7 +538,7 @@ async function doCreditUpload() {
     clog(`${f.name}: ${n0(list.length)} إشعار خصم`);
     if (dry) return clog('فحص فقط، لم يُرفع شيء', 'info');
     const rc = await api.importCredits(list);
-    clog(`جديد ${rc.new}، معدّل ${rc.changed}، بدون تغيير ${rc.unchanged}`, 'success');
+    clog(`جديد ${rc.new}، معدّل ${rc.changed}، بدون تغيير ${rc.unchanged}` + (rc.skipped ? `، تم تخطي ${rc.skipped} (بدون رقم)` : '') + '. الإشعارات الموجودة سابقًا لا تُحذف ولا تتأثر.', 'success');
   } catch (e) { clog('فشل الرفع: ' + e.message, 'error'); }
   finally { $('#creditBtn').disabled = false; }
 }
