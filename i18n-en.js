@@ -53,6 +53,10 @@
     document.documentElement.classList.toggle('lang-en', lang === 'en');
     if (lang !== 'en') return;
     node(document.documentElement);
+    // native date boxes show the browser's own (possibly Arabic) words: in English the text is drawn by the page instead (dd/mm/yyyy) and a click opens the calendar
+    const dv = (i) => { const v = i.value; const t = /^\d{4}-\d{2}-\d{2}$/.test(v) ? v.slice(8, 10) + '/' + v.slice(5, 7) + '/' + v.slice(0, 4) : 'dd/mm/yyyy'; if (i.getAttribute('data-dv') !== t) i.setAttribute('data-dv', t); };
+    setInterval(() => document.querySelectorAll('input[type=date]').forEach(dv), 400);
+    document.addEventListener('click', (e) => { const i = e.target; if (i && i.tagName === 'INPUT' && i.type === 'date' && i.showPicker) { try { i.showPicker(); } catch (x) {} } }, true);
     new MutationObserver((ms) => { for (const m of ms) { if (m.type === 'characterData') node(m.target); else if (m.type === 'attributes') node(m.target); else m.addedNodes.forEach(node); } })
       .observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
     document.title = tr(document.title);

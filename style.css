@@ -3466,3 +3466,7 @@ html[dir="ltr"] .menu-toggle { right: auto; left: 10px; }
 
 /* English view: table headers line up with their data (the base style right-aligns headers for Arabic) */
 html[dir=ltr] th { text-align: start; }
+/* English view: date boxes drawn by the page (see i18n-en.js), left to right, Latin digits */
+html.lang-en input[type=date] { position: relative; direction: ltr; text-align: left; }
+html.lang-en input[type=date]::-webkit-datetime-edit { opacity: 0; }
+html.lang-en input[type=date]::before { content: attr(data-dv); position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; direction: ltr; color: inherit; font: inherit; }
