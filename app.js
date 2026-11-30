@@ -889,31 +889,56 @@ async function bootQR(inv, draft) {
 })();
 
 /* ---- admin-only activity screen ---- */
-async function renderAdminActivity() {
+const ACT_EV = { login: 'دخول', guest_login: 'دخول زائر', invoice: 'فتح فاتورة', statement: 'كشف حساب', report: 'تقرير', export: 'تصدير', payment: 'سداد' };
+const actFmt = (t) => t ? new Date(t).toLocaleString('ar-EG') : '-';
+const actAgo = (t) => { if (!t) return '-'; const m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 60000)); return m < 1 ? 'الآن' : m < 60 ? `منذ ${m} د` : m < 1440 ? `منذ ${Math.round(m / 60)} س` : `منذ ${Math.round(m / 1440)} يوم`; };
+const actTh = (a) => `<tr>${a.map((x) => `<th>${x}</th>`).join('')}</tr>`;
+const actTd = (a) => `<tr>${a.map((x) => `<td>${x}</td>`).join('')}</tr>`;
+const actOk = (ok) => ok ? '<span style="color:#16a34a;">نجح</span>' : '<span style="color:#dc2626;">فشل</span>';
+async function renderAdminActivity(tab) {
   const view = $('#view');
   let d;
   try { d = await api.call('/api/admin/activity'); } catch (e) { view.innerHTML = `<div class="no-data">خطأ: ${esc(e.message)}</div>`; return; }
-  const fmt = (t) => t ? new Date(t).toLocaleString('ar-EG') : '-';
-  const ago = (t) => { if (!t) return '-'; const m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 60000)); return m < 1 ? 'الآن' : m < 60 ? `منذ ${m} د` : m < 1440 ? `منذ ${Math.round(m / 60)} س` : `منذ ${Math.round(m / 1440)} يوم`; };
-  const EV = { login: 'دخول', guest_login: 'دخول زائر', invoice: 'فتح فاتورة', statement: 'كشف حساب', report: 'تقرير', export: 'تصدير', payment: 'سداد' };
-  const th = (a) => `<tr>${a.map((x) => `<th>${x}</th>`).join('')}</tr>`;
-  const td = (a) => `<tr>${a.map((x) => `<td>${x}</td>`).join('')}</tr>`;
-  const active = d.activeNow.length ? d.activeNow.map((x) => `<span class="chip" style="display:inline-block;background:#dcfce7;color:#166534;border-radius:14px;padding:3px 10px;margin:2px;">${esc(x.username)} <small>(${ago(x.lastSeen)})</small></span>`).join('') : '<span style="color:#64748b;">لا أحد خلال آخر 5 دقائق</span>';
-  view.innerHTML = `
-  <div class="card"><div class="card-header"><h3><i class="fas fa-circle" style="color:#16a34a;font-size:11px;"></i> نشط الآن (آخر 5 دقائق)</h3><button class="btn btn-secondary" id="actRefresh"><i class="fas fa-sync"></i> تحديث</button></div><div class="card-body">${active}</div></div>
-  <div class="card" style="margin-top:14px;"><div class="card-header"><h3><i class="fas fa-users"></i> ملخص المستخدمين (آخر ${d.days} يوم)</h3></div><div class="card-body" style="overflow:auto;"><table class="data-table" style="width:100%;">
-    ${th(['المستخدم', 'النوع', 'آخر دخول', 'آخر ظهور', 'مرات الدخول', 'دخول فاشل', 'فواتير فُتحت', 'آخر فاتورة', 'كشوف/تقارير', 'تصدير', 'سداد'])}
-    ${d.users.map((u) => td([esc(u.username), esc(u.userType), fmt(u.lastLogin), u.lastSeen ? ago(u.lastSeen) : '-', u.logins, u.failedLogins ? `<b style="color:#dc2626;">${u.failedLogins}</b>` : 0, u.invoices, u.lastInvoice ? ago(u.lastInvoice) : '-', u.statements, u.exports, u.payments])).join('')}
-  </table></div></div>
-  <div class="card" style="margin-top:14px;"><div class="card-header"><h3><i class="fas fa-key"></i> سجل محاولات الدخول (آخر 200، يُحفظ 90 يومًا)</h3></div><div class="card-body" style="overflow:auto;max-height:420px;"><table class="data-table" style="width:100%;">
-    ${th(['الوقت', 'المستخدم', 'النوع', 'النتيجة', 'IP (مختصر)'])}
-    ${d.attempts.map((a) => td([fmt(a.ts), esc(a.username || '-'), EV[a.event] || a.event, a.ok ? '<span style="color:#16a34a;">نجح</span>' : '<span style="color:#dc2626;">فشل</span>', esc(a.ip || '')])).join('') || td(['<span style="color:#64748b;">لا يوجد بعد</span>', '', '', '', ''])}
-  </table></div></div>
-  <div class="card" style="margin-top:14px;"><div class="card-header"><h3><i class="fas fa-list"></i> آخر 100 نشاط</h3></div><div class="card-body" style="overflow:auto;max-height:420px;"><table class="data-table" style="width:100%;">
-    ${th(['الوقت', 'المستخدم', 'النشاط', 'المرجع'])}
-    ${d.events.map((a) => td([fmt(a.ts), esc(a.username || '-'), EV[a.event] || a.event, esc(a.ref || '')])).join('') || td(['<span style="color:#64748b;">لا يوجد بعد</span>', '', '', ''])}
-  </table></div></div>`;
-  $('#actRefresh').onclick = () => renderAdminActivity();
+  tab = tab || 'users';
+  const online = new Set(d.activeNow.map((x) => x.username.toLowerCase()));
+  const tabBtn = (k, t) => `<button class="btn ${tab === k ? 'btn-primary' : 'btn-outline'}" data-acttab="${k}">${t}</button>`;
+  let body = '';
+  if (tab === 'users') {
+    body = `<div style="overflow:auto;"><table class="data-table" style="width:100%;">
+      ${actTh(['المستخدم', 'النوع', 'الحالة', 'آخر دخول', 'آخر ظهور', ''])}
+      ${d.users.map((u) => { const on = online.has(String(u.username).toLowerCase()); return actTd([esc(u.username), esc(u.userType),
+        on ? '<span style="background:#dcfce7;color:#166534;border-radius:12px;padding:2px 10px;">● متصل</span>' : '<span style="background:#f1f5f9;color:#64748b;border-radius:12px;padding:2px 10px;">○ غير متصل</span>',
+        actFmt(u.lastLogin), u.lastSeen ? actAgo(u.lastSeen) : '-',
+        `<button class="btn btn-outline" data-actuser="${esc(u.username)}"><i class="fas fa-eye"></i> تفاصيل</button>`]); }).join('')}
+    </table></div>`;
+  } else if (tab === 'attempts') {
+    body = `<div style="overflow:auto;max-height:560px;"><table class="data-table" style="width:100%;">${actTh(['الوقت', 'المستخدم', 'النوع', 'النتيجة', 'IP (مختصر)'])}
+      ${d.attempts.map((a) => actTd([actFmt(a.ts), esc(a.username || '-'), ACT_EV[a.event] || a.event, actOk(a.ok), esc(a.ip || '')])).join('') || actTd(['لا يوجد بعد', '', '', '', ''])}</table></div>`;
+  } else {
+    body = `<div style="overflow:auto;max-height:560px;"><table class="data-table" style="width:100%;">${actTh(['الوقت', 'المستخدم', 'النشاط', 'المرجع'])}
+      ${d.events.map((a) => actTd([actFmt(a.ts), esc(a.username || '-'), ACT_EV[a.event] || a.event, esc(a.ref || '')])).join('') || actTd(['لا يوجد بعد', '', '', ''])}</table></div>`;
+  }
+  view.innerHTML = `<div class="card"><div class="card-header"><h3><i class="fas fa-chart-line"></i> نشاط المستخدمين <small style="font-weight:normal;">(متصل الآن: ${d.activeNow.length} من ${d.users.length})</small></h3><button class="btn btn-secondary" id="actRefresh"><i class="fas fa-sync"></i> تحديث</button></div>
+    <div class="card-body"><div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">${tabBtn('users', 'المستخدمون')}${tabBtn('attempts', 'سجل محاولات الدخول')}${tabBtn('events', 'آخر النشاط')}</div>${body}
+    <p style="margin-top:10px;color:#64748b;font-size:12px;">متصل = ظهر خلال آخر 5 دقائق. السجلات تُحفظ 90 يومًا. لا تُحفظ كلمات المرور ولا نصوص البحث.</p></div></div>`;
+  $('#actRefresh').onclick = () => renderAdminActivity(tab);
+  view.querySelectorAll('[data-acttab]').forEach((b) => { b.onclick = () => renderAdminActivity(b.dataset.acttab); });
+  view.querySelectorAll('[data-actuser]').forEach((b) => { b.onclick = () => openActivityUser(b.dataset.actuser, d); });
+}
+async function openActivityUser(name, d) {
+  const u = (d.users || []).find((x) => x.username === name) || {};
+  let r;
+  try { r = await api.call('/api/admin/activity?user=' + encodeURIComponent(name)); } catch (e) { openModal(name, `<div class="no-data">خطأ: ${esc(e.message)}</div>`); return; }
+  const on = (d.activeNow || []).some((x) => String(x.username).toLowerCase() === name.toLowerCase());
+  const box = (l, v) => `<div style="flex:1;min-width:110px;background:#f8fafc;border-radius:10px;padding:10px;text-align:center;"><div style="font-size:20px;font-weight:700;">${v}</div><div style="color:#64748b;font-size:12px;">${l}</div></div>`;
+  openModal('تفاصيل: ' + name, `
+    <p>${on ? '<b style="color:#166534;">● متصل الآن</b>' : '○ غير متصل'} &nbsp; | &nbsp; آخر دخول: ${actFmt(u.lastLogin)} &nbsp; | &nbsp; آخر ظهور: ${u.lastSeen ? actAgo(u.lastSeen) : '-'}</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">${box('مرات الدخول (30 يوم)', u.logins || 0)}${box('دخول فاشل', u.failedLogins || 0)}${box('فواتير فُتحت', u.invoices || 0)}${box('كشوف/تقارير', u.statements || 0)}${box('تصدير', u.exports || 0)}${box('سداد', u.payments || 0)}</div>
+    <h4 style="margin:12px 0 6px;">آخر النشاط</h4><div style="overflow:auto;max-height:200px;"><table class="data-table" style="width:100%;">${actTh(['الوقت', 'النشاط', 'المرجع'])}
+      ${r.events.map((a) => actTd([actFmt(a.ts), ACT_EV[a.event] || a.event, esc(a.ref || '')])).join('') || actTd(['لا يوجد بعد', '', ''])}</table></div>
+    <h4 style="margin:12px 0 6px;">محاولات الدخول</h4><div style="overflow:auto;max-height:200px;"><table class="data-table" style="width:100%;">${actTh(['الوقت', 'النتيجة', 'IP (مختصر)'])}
+      ${r.attempts.map((a) => actTd([actFmt(a.ts), actOk(a.ok), esc(a.ip || '')])).join('') || actTd(['لا يوجد بعد', '', ''])}</table></div>`,
+    [{ label: 'إغلاق', cls: 'btn-outline', onClick: closeModal }]);
 }
 /* every Excel/PDF export tells the server once (kind only, no file name, no content) */
 (function hookExports() {
