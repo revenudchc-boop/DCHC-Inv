@@ -183,7 +183,7 @@ function generateReportHTML(invoices, reportInfo, logoBase64) {
         const vessel = inv['key-word1'] || '-';
         const voyageDate = (inv['flex-date-02'] || '').slice(0,10).replace(/-/g, '/');
         const currency = inv['currency'] || 'EGP';
-        const exchangeRate = inv['flex-string-06'] || 48.0215;
+        const exchangeRate = parseFloat(inv['flex-string-06']) || 48.0215;
         const martyr = finalNum.startsWith('P') ? 0 : 5;
         const total = (inv['total-total'] || 0) + martyr;
         
@@ -362,7 +362,7 @@ async function exportSelectedReport() {
 
     selectedInvoicesData.forEach(inv => {
         const currency = inv['currency'] || 'EGP';
-        const exchangeRate = inv['flex-string-06'] || 48.0215;
+        const exchangeRate = parseFloat(inv['flex-string-06']) || 48.0215;
         const martyr = (inv['final-number'] || '').startsWith('P') ? 0 : 5;
         const total = (inv['total-total'] || 0) + martyr;
 

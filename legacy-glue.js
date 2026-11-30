@@ -1,3 +1,5 @@
+/* Defensive: a number that arrives as text (e.g. an exchange rate from the data) must not crash .toFixed(). null/'N/A' become 0 like parseFloat(x)||0. */
+if (!String.prototype.toFixed) String.prototype.toFixed = function (d) { return (parseFloat(this) || 0).toFixed(d); };
 /* Globals the ported old-site code expects, plus the adapter from the new API shape to the old invoice shape. */
 var invoicesData = [], filteredInvoices = [], selectedInvoiceIndex = -1, currentDisplayType = 'invoice';
 var currentSortField = 'finalized-date', sortOrder = 'desc', viewedInvoices = new Set();

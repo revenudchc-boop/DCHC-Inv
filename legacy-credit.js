@@ -115,7 +115,7 @@ function renderCreditCardsView(data) {
                     <div class="card-row"><span class="card-label">صافي إشعار الخصم:</span><span class="card-value">${formatNumberWithCommas(net.toFixed(2))} ${currencySymbol}</span></div>
                     <div class="card-row"><span class="card-label">إجمالي الضرائب:</span><span class="card-value">${formatNumberWithCommas(tax.toFixed(2))} ${currencySymbol}</span></div>
                     <div class="card-row"><span class="card-label">إجمالي الإشعار بعد الضريبة:</span><span class="card-value">${formatNumberWithCommas(total.toFixed(2))} ${currencySymbol}</span></div>
-                    <div class="card-row"><span class="card-label">سعر الصرف:</span><span class="card-value">${item.exchangeRate.toFixed(4)}</span></div>
+                    <div class="card-row"><span class="card-label">سعر الصرف:</span><span class="card-value">${(Number(item.exchangeRate) || 1).toFixed(4)}</span></div>
                     <div class="card-row"><span class="card-label">التاريخ:</span><span class="card-value">${item.date || '-'}</span></div>
                     ${item.notes ? `<div class="card-row"><span class="card-label">ملاحظات:</span><span class="card-value">${item.notes}</span></div>` : ''}
                 </div>
@@ -184,7 +184,7 @@ function renderCreditTableView(data) {
             <td>${formatNumberWithCommas(tax.toFixed(2))}</td>
             <td>${formatNumberWithCommas(total.toFixed(2))}</td>
             <td>${currencySymbol}</td>
-            <td>${item.exchangeRate.toFixed(4)}</td>
+            <td>${(Number(item.exchangeRate) || 1).toFixed(4)}</td>
             <td>${item.date || '-'}</td>
             <td>${item.notes || '-'}</td>
         </tr>`;
@@ -364,7 +364,7 @@ function showCreditDetails(serial) {
                 <div class="credit-info-box">
                     <h4 style="color: #f72585; margin-bottom: 8px;"><i class="fas fa-coins"></i> المبالغ</h4>
                     <div><strong>العملة:</strong> ${currencySymbol}</div>
-                    <div><strong>سعر الصرف:</strong> ${item.exchangeRate.toFixed(4)}</div>
+                    <div><strong>سعر الصرف:</strong> ${(Number(item.exchangeRate) || 1).toFixed(4)}</div>
                     <div><strong>الحالة:</strong> ${item.status || '-'}</div>
                 </div>
             </div>
@@ -455,7 +455,7 @@ function exportSelectedCreditExcel() {
             tax.toFixed(2),
             total.toFixed(2),
             currencySymbol,
-            item.exchangeRate.toFixed(4),
+            (Number(item.exchangeRate) || 1).toFixed(4),
             item.date || '',
             item.status || '',
             item.notes || ''
@@ -816,7 +816,7 @@ function generateCreditPrintHTML(item) {
                 <div class="info-box">
                     <h4>المبالغ</h4>
                     <div><strong>العملة:</strong> ${currencySymbol}</div>
-                    <div><strong>سعر الصرف:</strong> ${item.exchangeRate.toFixed(4)}</div>
+                    <div><strong>سعر الصرف:</strong> ${(Number(item.exchangeRate) || 1).toFixed(4)}</div>
                     <div><strong>الحالة:</strong> ${item.status || '-'}</div>
                 </div>
             </div>
@@ -985,7 +985,7 @@ window.exportCreditNoteExcel = function() {
         [`الرقم الضريبي: ${item.customerId || '-'}`],
         [`التاريخ: ${item.date || '-'}`],
         [`العملة: ${currencySymbol}`],
-        [`سعر الصرف: ${item.exchangeRate.toFixed(4)}`],
+        [`سعر الصرف: ${(Number(item.exchangeRate) || 1).toFixed(4)}`],
         [`الحالة: ${item.status || '-'}`],
         [],
         ['الكمية', 'السعر', 'المبلغ بعد سعر الصرف']

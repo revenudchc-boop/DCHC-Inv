@@ -160,12 +160,12 @@ window.exportContainerDetails = async function(groupIndex) {
     if (!inv) return;
     const finalNum = inv['final-number'] || '';
     const isPostponed = finalNum.startsWith('P') || finalNum.startsWith('p');
-    const grouped = isPostponed ? groupPostponedCharges(inv.charges) : groupCashCharges(inv.charges);
+    const grouped = isPostponed ? groupPostponedCharges(inv.charges || []) : groupCashCharges(inv.charges || []);
     const charge = grouped[groupIndex];
     if (!charge?.containerNumbers?.length) return;
 
     showProgress('جاري تجهيز بيانات التصدير...', 30);
-    const exRate = inv['flex-string-06'] || 48.0215;
+    const exRate = parseFloat(inv['flex-string-06']) || 48.0215;
     const currency = inv['currency'] || 'EGP';
     const exportData = [
         ['تقرير تفاصيل الحاويات'],
@@ -459,7 +459,7 @@ window.showInvoiceDetails = function(index) {
     const currency = inv['currency'] || 'EGP';
     
     // معالجة سعر الصرف - للفواتير الآجلة فقط
-    let exRate = inv['flex-string-06'] || 48.0215;
+    let exRate = parseFloat(inv['flex-string-06']) || 48.0215;
     
     if (isPostponed) {
         // الفواتير الآجلة: نتحقق من صحة سعر الصرف
@@ -488,7 +488,7 @@ if (modalTitle) {
     const voyageDate = inv['flex-date-02'] ? new Date(inv['flex-date-02']).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }) : 'غير محدد';
     
     // استخدام دوال التجميع حسب نوع الفاتورة
-    const grouped = isPostponed ? groupPostponedCharges(inv.charges) : groupCashCharges(inv.charges);
+    const grouped = isPostponed ? groupPostponedCharges(inv.charges || []) : groupCashCharges(inv.charges || []);
     
     const invoiceTypeText = isPostponed ? 'آجل' : 'نقدي';
     
@@ -830,7 +830,6 @@ if (isPostponed) {
                         <span>${inv['key-word2'] || '-'}</span>
                     </div>
                     <div class="info-row" style="display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #dee2e6; font-size:0.85em;"><span>الخط الملاحي:</span><span>${inv['key-word3'] || '-'}</span></div>
-                    ${(window.DCHC && window.DCHC.me && window.DCHC.me.userType === 'admin' && inv['source-file']) ? `<div class="info-row" style="display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #dee2e6; font-size:0.85em;"><span>الملف المصدر:</span><span dir="ltr"><code>${inv['source-file']}</code></span></div>` : ''}
                     <div class="info-row" style="display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #dee2e6; font-size:0.85em;"><span>تاريخ الرحلة:</span><span><strong>${voyageDate}</strong></span></div>
                 </div>
                 <div class="info-box" style="background: #f8f9fa; padding: 12px; border-radius: 8px; border-right: 4px solid #4361ee;">
@@ -1258,7 +1257,7 @@ window.exportInvoiceExcel = function() {
     }
 	const inv = invoicesData[selectedInvoiceIndex];
     if (!inv) return;
-    const exRate = inv['flex-string-06'] || 48.0215;
+    const exRate = parseFloat(inv['flex-string-06']) || 48.0215;
     const martyr = 5;
     const isPostponed = (inv['final-number'] || '').startsWith('P') || (inv['final-number'] || '').startsWith('p');
     const currency = inv['currency'] || 'EGP';
@@ -1360,7 +1359,7 @@ function renderTableView(data) {
         const draftNum = inv['draft-number'] || '';
         const invoiceTypeDisplay = finalNum.startsWith('P') || finalNum.startsWith('p') ? 'أجل' : 'نقدي';
         const currency = inv['currency'] || 'EGP';
-        const exRate = inv['flex-string-06'] || 48.0215;
+        const exRate = parseFloat(inv['flex-string-06']) || 48.0215;
         const totalOriginal = inv['total-total'] || 0;
         let displayAmount, displayCurrency;
         if (currency === 'USAD') {

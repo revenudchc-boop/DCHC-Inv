@@ -124,7 +124,7 @@ window.addEventListener('dchc:refresh-list', () => { if (document.getElementById
 /* ---- opening an invoice from the list ---- */
 async function hydrate(idx) {
   const row = invoicesData[idx];
-  if (!row || row.charges) return row;
+  if (!row || Array.isArray(row.charges)) return row;
   const d = await DCHC.api.invoice(row['final-number']);
   const full = toLegacyInvoice(d);
   Object.assign(row, { ...full, _viewed: row._viewed });
@@ -147,6 +147,16 @@ window.openFromList = async function (index) {
   if (!row) return;
   window.showInvoiceDetails(index);
   // the old code never marked an invoice as viewed by opening it: only the checkbox does
+};
+/* Any caller (cards view, prev/next, table row): a light list row has no charges yet, so load the full invoice first. Never crash on a missing charges list. */
+const _showInvoiceOrig = window.showInvoiceDetails;
+window.showInvoiceDetails = function (index) {
+  const row = invoicesData[index];
+  if (row && !Array.isArray(row.charges)) {
+    hydrate(index).then(() => { if (invoicesData[index] === row) _showInvoiceOrig(index); }).catch((e) => showNotification('تعذر فتح الفاتورة: ' + (e && e.message ? e.message : ''), 'error'));
+    return;
+  }
+  return _showInvoiceOrig(index);
 };
 window.handleRowClick = function (index, event) { if (event.target.type === 'checkbox') return; window.openFromList(index); };
 window.navigateInvoice = async function (dir) {
