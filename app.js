@@ -548,22 +548,34 @@ async function loadFiles() {
   try {
     const r = await api.files();
     if (!r.rows.length) return (box.innerHTML = '<div class="no-data">لا توجد ملفات محمّلة بعد</div>');
-    const totInv = r.rows.reduce((s, x) => s + (x.invoices || 0), 0);
+    const totInv = r.rows.reduce((s, x) => s + (x.inDb != null ? x.inDb : (x.invoices || 0)), 0);
     box.innerHTML = `
+      <div class="search-field" style="margin:0 0 12px;max-width:520px"><label><i class="fas fa-search"></i> ابحث عن الملف الذي يحتوي رقم فاتورة</label>
+        <div style="display:flex;gap:8px"><input type="text" id="fileFind" placeholder="مثال: C26-14715 أو 14715" style="flex:1"><button class="btn btn-primary btn-sm" id="fileFindBtn">بحث</button></div>
+        <div id="fileFindOut" style="margin-top:8px;font-size:.9em"></div></div>
       <div class="stats-grid">
         <div class="stat-card"><div class="stat-value">${n0(r.rows.length)}</div><div class="stat-label">ملف</div></div>
         <div class="stat-card"><div class="stat-value">${n0(totInv)}</div><div class="stat-label">فاتورة</div></div>
         <div class="stat-card"><div class="stat-value">${n0(r.rows.reduce((s, x) => s + (x.charges || 0), 0))}</div><div class="stat-label">بند رسوم</div></div>
       </div>
       <div class="table-responsive"><table class="data-table">
-      <thead><tr><th>الملف</th><th>من</th><th>إلى</th><th>فواتير</th><th>رسوم</th><th>تاريخ التحميل</th><th>البصمة</th><th></th></tr></thead>
+      <thead><tr><th>الملف</th><th>من</th><th>إلى</th><th>فواتير (الآن)</th><th>نطاق الأرقام</th><th>رسوم (آخر رفع)</th><th>تاريخ التحميل</th><th>البصمة</th><th></th></tr></thead>
       <tbody>${r.rows.map((x) => `<tr>
-        <td><strong>${esc(x.name)}</strong></td><td>${esc(x.firstDate || '')}</td><td>${esc(x.lastDate || '')}</td>
-        <td>${n0(x.invoices)}</td><td>${n0(x.charges)}</td><td>${esc((x.loadedAt || '').slice(0, 19).replace('T', ' '))}</td>
+        <td><strong>${esc(x.name)}</strong></td><td>${esc(x.dateFrom || x.firstDate || '')}</td><td>${esc(x.dateTo || x.lastDate || '')}</td>
+        <td><strong>${n0(x.inDb != null ? x.inDb : x.invoices)}</strong></td><td style="font-size:.8em;white-space:nowrap">${(x.ranges || []).map(esc).join('<br>')}</td><td>${n0(x.charges)}</td><td>${esc((x.loadedAt || '').slice(0, 19).replace('T', ' '))}</td>
         <td><code title="${esc(x.sha || '')}">${esc((x.sha || '').slice(0, 10))}</code></td>
         <td><button class="btn btn-sm btn-outline" data-del="${esc(x.name)}"><i class="fas fa-trash"></i></button></td>
       </tr>`).join('')}</tbody></table></div>`;
     box.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => deleteFile(b.dataset.del)));
+    const doFind = async () => {
+      const out = box.querySelector('#fileFindOut'), v = box.querySelector('#fileFind').value.trim(); if (!v) return;
+      try {
+        const f = await api.call('/api/admin/files?find=' + encodeURIComponent(v));
+        out.innerHTML = f.found.length ? f.found.map((x) => `<div><strong>${esc(x.finalNumber)}</strong> ← <code>${esc(x.file || 'غير معروف')}</code> <span style="opacity:.7">(${esc(x.date || '')})</span></div>`).join('') + '<div style="opacity:.7;margin-top:4px">الملف المعروض هو آخر ملف غيّر هذه الفاتورة.</div>' : 'لا توجد فاتورة بهذا الرقم';
+      } catch (e) { out.textContent = e.message; }
+    };
+    box.querySelector('#fileFindBtn').onclick = doFind;
+    box.querySelector('#fileFind').addEventListener('keydown', (e) => { if (e.key === 'Enter') doFind(); });
   } catch (e) {
     box.innerHTML = `<div class="no-data">خطأ: ${esc(e.message)}</div>`;
   }
@@ -626,7 +638,7 @@ async function doUpload() {
         },
       });
       if (res.skipped) log(`${f.name}: موجود مسبقًا بنفس البصمة (${res.file}) — تم التخطي`, 'info');
-      else log(`${f.name}: جديد ${res.new}، معدّل ${res.changed}، بدون تغيير (تم تخطيه) ${res.unchanged} — في ${((Date.now() - started) / 1000).toFixed(1)}ث`, 'success');
+      else log(`${f.name}: جديد ${res.new}، معدّل ${res.changed}، بدون تغيير (تم تخطيه) ${res.unchanged}${res.moved ? `، انتقلت من ملف آخر إلى هذا الملف ${res.moved} (آخر رفع هو الأحدث)` : ''} — في ${((Date.now() - started) / 1000).toFixed(1)}ث`, 'success');
     }
     await loadFiles();
   } catch (e) {

@@ -18,6 +18,7 @@ window.mountList = async function (type) {
   document.getElementById('view').innerHTML = (window.statCardsHTML ? window.statCardsHTML() : '') + _listTemplate;
   fillCustomerList();
   currentUser = curUser();
+  { const me = window.DCHC && window.DCHC.me; const w = document.getElementById('searchFileWrap'); if (w && me && me.userType === 'admin') w.style.display = ''; }
   currentPage = 1; clearSelectedInvoices();
   if (type) { const t = document.getElementById('searchInvoiceType'); if (t) t.value = ''; }
   await loadListPage();
@@ -27,7 +28,7 @@ function listParams() {
   const p = {
     type: _v('searchInvoiceType') || _listType, page: currentPage, perPage: itemsPerPage,
     final: _v('searchFinalNumber'), draft: _v('searchDraftNumber'), customer: _v('searchCustomer'), vessel: _v('searchVessel'),
-    bl: _v('searchBlNumber'), from: _v('searchDateFrom'), to: _v('searchDateTo'), status: _v('searchStatus'),
+    bl: _v('searchBlNumber'), file: _v('searchFile'), from: _v('searchDateFrom'), to: _v('searchDateTo'), status: _v('searchStatus'),
     sort: _v('sortSelect') || 'final-number', dir: sortOrder,
   };
   const list = containerListState.set && containerListState.set.size ? [...containerListState.set] : (() => { const t = parseContainerTokens(_v('searchContainer')); return t.length > 1 ? t : null; })();

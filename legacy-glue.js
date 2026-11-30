@@ -33,7 +33,7 @@ window.toLegacyInvoice = function (d) {
   return {
     'final-number': i.final_number, 'draft-number': i.draft_number, 'finalized-date': i.finalized_date, status: i.status,
     currency: i.currency, 'payee-customer-id': i.payee_customer, 'contract-customer-id': i.contract_customer,
-    'key-word1': i.vessel, 'key-word2': i.bl_number, 'key-word3': i.line_operator,
+    'key-word1': i.vessel, 'key-word2': i.bl_number, 'key-word3': i.line_operator, 'source-file': i.source_file || null,
     'flex-string-06': rate == null ? 'N/A' : rate, 'flex-date-02': i.flex_d02,
     'total-charges': Number(i.total_charges) || 0, 'total-taxes': Number(i.total_taxes) || 0,
     'total-total': Number(i.total_total) || 0, 'total-paid': Number(i.total_paid) || 0, 'total-owed': Number(i.total_owed) || 0,

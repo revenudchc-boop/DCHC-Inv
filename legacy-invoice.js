@@ -830,6 +830,7 @@ if (isPostponed) {
                         <span>${inv['key-word2'] || '-'}</span>
                     </div>
                     <div class="info-row" style="display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #dee2e6; font-size:0.85em;"><span>الخط الملاحي:</span><span>${inv['key-word3'] || '-'}</span></div>
+                    ${(window.DCHC && window.DCHC.me && window.DCHC.me.userType === 'admin' && inv['source-file']) ? `<div class="info-row" style="display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #dee2e6; font-size:0.85em;"><span>الملف المصدر:</span><span dir="ltr"><code>${inv['source-file']}</code></span></div>` : ''}
                     <div class="info-row" style="display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #dee2e6; font-size:0.85em;"><span>تاريخ الرحلة:</span><span><strong>${voyageDate}</strong></span></div>
                 </div>
                 <div class="info-box" style="background: #f8f9fa; padding: 12px; border-radius: 8px; border-right: 4px solid #4361ee;">
