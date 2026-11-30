@@ -907,7 +907,7 @@ async function renderAdminActivity(tab) {
   if (tab === 'users') {
     body = `<div style="overflow:auto;"><table class="data-table" style="width:100%;">
       ${actTh(['المستخدم', 'النوع', 'الحالة', 'آخر دخول', 'آخر ظهور', ''])}
-      ${d.users.map((u) => { const on = online.has(String(u.username).toLowerCase()); return actTd([esc(u.username), esc(u.userType),
+      ${d.users.map((u) => { const on = online.has(String(u.username).toLowerCase()); return actTd([esc(u.username), ({ admin: 'مدير', accountant: 'محاسب', customer: 'عميل' }[u.userType] || esc(u.userType)),
         on ? '<span style="background:#dcfce7;color:#166534;border-radius:12px;padding:2px 10px;">● متصل</span>' : '<span style="background:#f1f5f9;color:#64748b;border-radius:12px;padding:2px 10px;">○ غير متصل</span>',
         actFmt(u.lastLogin), u.lastSeen ? actAgo(u.lastSeen) : '-',
         `<button class="btn btn-outline" data-actuser="${esc(u.username)}"><i class="fas fa-eye"></i> تفاصيل</button>`]); }).join('')}
