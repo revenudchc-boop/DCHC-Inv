@@ -41,6 +41,7 @@ async function loadListPage() {
   try {
     const res = await DCHC.api.invoices(listParams());
     _listPages = res.pages; _listSummary = res.summary;
+    window.__newMax = res.maxId == null ? window.__newMax : res.maxId; window.dispatchEvent(new Event('dchc:list-loaded'));
     filteredInvoices = res.rows.map(toListInvoice);
     invoicesData = filteredInvoices;
     filteredInvoices.forEach((i) => { const k = getInvoiceKey(i); if (i._viewed) viewedInvoices.add(k); else viewedInvoices.delete(k); });

@@ -50,18 +50,73 @@
   };
   window.DCHC_open = async (n) => { const d = await DCHC.api.invoice(n); window.openLegacyInvoice(d); };
 
+  /* ---- new invoices check: one tiny question every 5 minutes (and when the tab is shown again). Nothing new = nothing happens. ---- */
+  let nbLast = 0, nbBusy = false, nbRows = [], nbCount = 0;
+  const isEn = () => !!(window.DCHC_i18n && window.DCHC_i18n.lang === 'en');
+  const nbN = (n) => (n >= 500 ? '500+' : n);
+  const nbText = (n) => (isEn() ? `${nbN(n)} new invoice${n === 1 ? '' : 's'} added` : `تمت إضافة ${nbN(n)} فاتورة جديدة`);
+  function nbHide() { nbRows = []; nbCount = 0; document.getElementById('newInvBar')?.remove(); }
+  function nbShowBar() {
+    const box = document.getElementById('dataViewContainer'); if (!box) return;
+    let bar = document.getElementById('newInvBar');
+    if (!bar) {
+      bar = document.createElement('div'); bar.id = 'newInvBar';
+      bar.style.cssText = 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#ecfdf5;border:1px solid #10b981;color:#065f46;border-radius:10px;padding:10px 14px;margin:0 0 12px;font-weight:600';
+      box.parentNode.insertBefore(bar, box);
+    }
+    bar.innerHTML = `<i class="fas fa-bell"></i><span>${nbText(nbCount)}</span>
+      <button class="btn btn-primary btn-sm" id="nbShow">${isEn() ? 'Show' : 'عرض'}</button>
+      <button class="btn btn-outline btn-sm" id="nbReload">${isEn() ? 'Refresh list' : 'تحديث القائمة'}</button>
+      <button class="btn btn-outline btn-sm" id="nbClose" title="${isEn() ? 'Hide' : 'إخفاء'}">&times;</button>`;
+    bar.querySelector('#nbShow').onclick = nbDialog;
+    bar.querySelector('#nbReload').onclick = () => { nbHide(); currentPage = 1; loadListPage(); };
+    bar.querySelector('#nbClose').onclick = nbHide;
+  }
+  function nbDialog() {
+    const rows = nbRows.map((x) => `<tr style="cursor:pointer" onclick="document.getElementById('xDlg').remove();DCHC_open('${esc(x.finalNumber)}')"><td>${esc(x.finalNumber)}</td><td>${esc((x.finalizedDate || '').slice(0, 10))}</td><td>${esc(x.payeeCustomer)}</td><td>${Number(x.total || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td></tr>`).join('');
+    dialog(isEn() ? 'New invoices' : 'الفواتير الجديدة', `<p>${nbText(nbCount)}${nbCount > nbRows.length ? (isEn() ? ` (latest ${nbRows.length})` : ` (أحدث ${nbRows.length})`) : ''}</p>
+      <div style="max-height:50vh;overflow:auto"><table class="report-table"><thead><tr><th>${isEn() ? 'Invoice' : 'الفاتورة'}</th><th>${isEn() ? 'Date' : 'التاريخ'}</th><th>${isEn() ? 'Customer' : 'العميل'}</th><th>${isEn() ? 'Total' : 'الإجمالي'}</th></tr></thead><tbody>${rows}</tbody></table></div>`);
+  }
+  async function checkNew(force) {
+    if (nbBusy || document.visibilityState !== 'visible') return;
+    if (!document.getElementById('dataViewContainer') || window.__newMax == null) return;
+    if (Date.now() - nbLast < (force ? 15000 : 60000)) return;
+    nbBusy = true; nbLast = Date.now();
+    try {
+      const type = (document.getElementById('searchInvoiceType') || {}).value || window._listType || '';
+      const r = await DCHC.api.invoicesNew(window.__newMax, type);
+      window.__newMax = Math.max(window.__newMax, r.maxId || 0);
+      if (r.count > 0) {
+        const have = new Set(nbRows.map((x) => x.id));
+        r.rows.forEach((x) => { if (!have.has(x.id)) nbRows.push(x); });
+        nbRows.sort((a, b) => b.id - a.id); nbRows = nbRows.slice(0, 50);
+        nbCount += r.count;
+        const s = JSON.parse(localStorage.getItem('autoRefresh') || '{"on":false}');
+        if (s.on && currentPage === 1) { nbHide(); window.dispatchEvent(new Event('dchc:refresh-list')); refreshBell(); return; }
+        nbShowBar(); refreshBell(); showNotification(nbText(nbCount), 'success');
+      }
+    } catch {} finally { nbBusy = false; }
+  }
+  window.addEventListener('dchc:list-loaded', nbHide);
+  window.addEventListener('dchc:app-ready', () => {
+    setInterval(() => checkNew(false), 5 * 60000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkNew(true); });
+    window.addEventListener('focus', () => checkNew(true));
+  });
+  window.__checkNewInvoices = (f) => { nbLast = 0; return checkNew(f); };
+
   /* ---- auto-refresh (off by default, minimum 5 minutes) ---- */
   let timer = null;
   function applyRefresh() {
     clearInterval(timer); timer = null;
     const s = JSON.parse(localStorage.getItem('autoRefresh') || '{"on":false,"min":5}');
-    if (s.on) timer = setInterval(() => { if (document.visibilityState === 'visible') { window.dispatchEvent(new Event('dchc:refresh-list')); refreshBell(); } }, Math.max(5, s.min) * 60000);
+    /* the toggle now means: apply new invoices to the list by itself (the 5-minute check above does the asking) */
   }
   window.openRefreshSettings = function () {
     const s = JSON.parse(localStorage.getItem('autoRefresh') || '{"on":false,"min":5}');
     const d = dialog('التحديث التلقائي', `<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="arOn" ${s.on ? 'checked' : ''}> تفعيل التحديث التلقائي للقائمة</label>
       <div class="search-field" style="margin-top:10px"><label>كل كم دقيقة (5 أو أكثر)</label><input type="number" id="arMin" min="5" value="${s.min}"></div>
-      <p style="opacity:.7;font-size:.85em">كل تحديث بيقرأ من قاعدة البيانات، فالحد الأدنى 5 دقائق للحفاظ على الحصة.</p>
+      <p style="opacity:.7;font-size:.85em">الفحص عن فواتير جديدة بيتم كل 5 دقائق تلقائيا بدون قراءة القائمة. التفعيل هنا يضيف الفواتير الجديدة للقائمة تلقائيا.</p>
       <button class="btn btn-primary" id="arSave">حفظ</button>`);
     d.querySelector('#arSave').onclick = () => {
       localStorage.setItem('autoRefresh', JSON.stringify({ on: d.querySelector('#arOn').checked, min: Math.max(5, parseInt(d.querySelector('#arMin').value) || 5) }));

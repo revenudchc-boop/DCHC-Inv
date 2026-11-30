@@ -234,6 +234,7 @@ export class Api {
   unviewed() { return this.call('/api/unviewed'); }
   me() { return this.call('/api/me'); }
   logout() { return this.call('/api/logout'); }
+  invoicesNew(since, type) { return this.call(`/api/invoices-new?since=${encodeURIComponent(since)}&type=${encodeURIComponent(type || '')}`); }
   invoices(params) {
     const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v !== null && v !== undefined));
     return this.call(`/api/invoices?${q}`);
