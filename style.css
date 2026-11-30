@@ -3463,3 +3463,6 @@ html[dir="ltr"] .main-content { margin-right: 0 !important; margin-left: calc(va
     html[dir="ltr"] .main-content { margin-left: 0 !important; }
 }
 html[dir="ltr"] .menu-toggle { right: auto; left: 10px; }
+
+/* English view: table headers line up with their data (the base style right-aligns headers for Arabic) */
+html[dir=ltr] th { text-align: start; }
