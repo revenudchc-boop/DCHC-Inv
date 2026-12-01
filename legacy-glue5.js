@@ -73,7 +73,7 @@
     bar.querySelector('#nbClose').onclick = nbHide;
   }
   function nbDialog() {
-    const rows = nbRows.map((x) => `<tr style="cursor:pointer" onclick="document.getElementById('xDlg').remove();DCHC_open('${esc(x.finalNumber)}')"><td>${esc(x.finalNumber)}</td><td>${esc((x.finalizedDate || '').slice(0, 10))}</td><td>${esc(x.payeeCustomer)}</td><td>${Number(x.total || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td></tr>`).join('');
+    const rows = nbRows.map((x) => `<tr style="cursor:pointer" onclick="document.getElementById('xDlg').remove();DCHC_open('${esc(x.finalNumber)}')"><td>${esc(x.finalNumber)}</td><td>${esc((x.finalizedDate || '').slice(0, 10))}</td><td style="max-width:170px;white-space:normal;word-break:break-word">${esc(x.payeeCustomer)}</td><td>${Number(x.total || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td></tr>`).join('');
     dialog(isEn() ? 'New invoices' : 'الفواتير الجديدة', `<p>${nbText(nbCount)}${nbCount > nbRows.length ? (isEn() ? ` (latest ${nbRows.length})` : ` (أحدث ${nbRows.length})`) : ''}</p>
       <div style="max-height:50vh;overflow:auto"><table class="report-table"><thead><tr><th>${isEn() ? 'Invoice' : 'الفاتورة'}</th><th>${isEn() ? 'Date' : 'التاريخ'}</th><th>${isEn() ? 'Customer' : 'العميل'}</th><th>${isEn() ? 'Total' : 'الإجمالي'}</th></tr></thead><tbody>${rows}</tbody></table></div>`);
   }
@@ -92,11 +92,22 @@
         nbRows.sort((a, b) => b.id - a.id); nbRows = nbRows.slice(0, 50);
         nbCount += r.count;
         const s = JSON.parse(localStorage.getItem('autoRefresh') || '{"on":false}');
+        /* popup with the new invoices (skipped only when another dialog is already open; the green bar stays as the reminder) */
+        if (!document.getElementById('xDlg')) nbDialog();
         if (s.on && currentPage === 1) { nbHide(); window.dispatchEvent(new Event('dchc:refresh-list')); refreshBell(); return; }
         nbShowBar(); refreshBell(); showNotification(nbText(nbCount), 'success');
       }
     } catch {} finally { nbBusy = false; }
   }
+  /* right after the admin's own import: popup with what was added (since = highest invoice id before the import) */
+  window.__announceNew = async (since) => {
+    try {
+      const r = await DCHC.api.invoicesNew(since, '');
+      if (!(r.count > 0)) return;
+      nbRows = r.rows; nbCount = r.count;
+      nbDialog(); refreshBell();
+    } catch {}
+  };
   window.addEventListener('dchc:list-loaded', nbHide);
   window.addEventListener('dchc:app-ready', () => {
     setInterval(() => checkNew(false), 5 * 60000);

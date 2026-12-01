@@ -76,7 +76,8 @@ function initNewsBar() {
                     ticker.offsetHeight;
                     const contentWidth = newsContent ? newsContent.scrollWidth : 1000;
                     const duration = Math.max(30, Math.min(80, contentWidth / 40));
-                    ticker.style.animation = `tickerScroll ${duration}s linear infinite`;
+                    // start half way through the cycle so the text is already in view when the page opens (it used to start off-screen and look empty)
+                    ticker.style.animation = `tickerScroll ${duration}s linear -${duration / 2}s infinite`;
                 }
             })
             .catch(error => {

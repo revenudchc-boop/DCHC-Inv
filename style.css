@@ -3388,7 +3388,7 @@ body > div[style*="position: absolute"][style*="left: -9999px"] .grand-total-row
 /* QR landing: one invoice, read-only */
 body.qr-mode [onclick^="navigateInvoice"], body.qr-mode #invoiceModal .close-button, body.qr-mode .lang-toggle { display: none !important; }
 body.qr-mode { background: #f0f2f5; }
-body.qr-mode > *:not(#invoiceModal):not(#qrErr):not(script):not(#toastBox) { display: none !important; }
+body.qr-mode > *:not(#invoiceModal):not(#qrErr):not(#qrPdfBtn):not(script):not(#toastBox) { display: none !important; }
 
 
 .chips-field { grid-column: span 2; }
