@@ -721,12 +721,10 @@ async function renderAdminUsers() {
   $('#view').innerHTML = `
   <div class="card">
     <div class="card-header"><h3><i class="fas fa-users"></i> المستخدمون</h3>
-      <span><button class="btn btn-outline btn-sm" id="importUsers"><i class="fas fa-file-import"></i> استيراد من الملف القديم</button>
-      <button class="btn btn-primary btn-sm" id="newUser"><i class="fas fa-plus"></i> مستخدم جديد</button></span></div>
+      <span><button class="btn btn-primary btn-sm" id="newUser"><i class="fas fa-plus"></i> مستخدم جديد</button></span></div>
     <div class="card-body"><div id="usersBox"><div class="no-data">جارٍ التحميل…</div></div></div>
   </div>`;
   $('#newUser').onclick = () => userForm(null);
-  $('#importUsers').onclick = importUsersDialog;
   await loadUsers();
 }
 
