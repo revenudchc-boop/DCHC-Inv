@@ -479,6 +479,7 @@ async function renderAdminFiles() {
         <label class="form-text" style="display:flex;align-items:center;gap:6px;margin:0;">
           <input type="checkbox" id="dryRun"> فحص فقط بدون رفع
         </label>
+        <button class="btn btn-outline" id="uploadReportBtn"><i class="fas fa-clipboard-list"></i> تقرير الرفع</button>
       </div>
       <div id="uploadLog"></div>
     </div>
@@ -518,6 +519,7 @@ async function renderAdminFiles() {
   })();
   $('#refreshFiles').onclick = loadFiles;
   $('#uploadBtn').onclick = doUpload;
+  $('#uploadReportBtn').onclick = () => showUploadReport();
   $('#creditBtn').onclick = doCreditUpload;
   await loadFiles();
 }
@@ -591,6 +593,68 @@ function log(msg, kind = 'info') {
   box.scrollTop = box.scrollHeight;
 }
 
+const lastUploads = new Map(); // file name -> { meta, invoices } kept in the page so failed batches can be retried without choosing the file again
+
+function addReportButton(name) {
+  const box = $('#uploadLog'); if (!box) return;
+  const b = document.createElement('button');
+  b.className = 'btn btn-outline btn-sm'; b.style.margin = '4px 0';
+  b.innerHTML = '<i class="fas fa-clipboard-list"></i> تقرير الرفع';
+  b.onclick = () => showUploadReport(name);
+  box.appendChild(b);
+}
+
+const runStatus = { done: ['تم', 'active'], done_pending: ['تم، والفهرس يكتمل', 'active'], running: ['جارٍ / لم يكتمل', ''], failed: ['فشل جزئي', 'inactive'], skipped: ['مكرر (تم تخطيه)', ''] };
+
+async function showUploadReport(focusName) {
+  let r;
+  try { r = await api.importReport(); } catch (e) { return openModal('تقرير الرفع', `<div class="no-data">${esc(e.message)}</div>`, [{ label: 'إغلاق', onClick: closeModal }]); }
+  // a failure the server could not record (e.g. the database was down) is still shown from this page's own memory
+  for (const [name, c] of lastUploads) {
+    if (!c.failed) continue;
+    const run = r.runs.find((x) => x.file === name);
+    if (run && (run.failed || []).some((f) => f.chunk === c.failed.chunk)) continue;
+    const sl = c.invoices.slice(c.failed.chunk * 25, c.failed.chunk * 25 + 25);
+    const entry = { chunk: c.failed.chunk, count: sl.length, invoices: sl.map((i) => i.finalNumber).slice(0, 60), error: c.failed.error };
+    if (run) { run.failed = [...(run.failed || []), entry]; run.status = 'failed'; } else r.runs.unshift({ file: name, source: 'web', updated: new Date().toISOString(), total: c.failed.total, status: 'failed', new: 0, changed: 0, unchanged: 0, failed: [entry] });
+  }
+  const when = (t) => esc((t || '').slice(0, 19).replace('T', ' '));
+  const rows = r.runs.map((x) => {
+    const st = runStatus[x.status] || [x.status || '', ''];
+    const failedN = (x.failed || []).reduce((s, f) => s + (f.count || 0), 0);
+    return `<tr${x.file === focusName ? ' style="background:rgba(0,120,200,.08)"' : ''}><td><strong>${esc(x.file)}</strong><div style="font-size:.8em;opacity:.7">${x.source === 'pc' ? 'من جهاز الكمبيوتر' : 'من الموقع'}</div></td><td>${when(x.updated)}</td>
+      <td><span class="status-badge ${st[1]}">${esc(st[0])}</span></td>
+      <td>${n0(x.new)} / ${n0(x.changed)} / ${n0(x.unchanged)}</td>
+      <td>${failedN ? `<span style="color:#c0392b">${n0(failedN)} فاتورة لم تُحفظ</span>` : '-'}${x.healed ? `<div style="font-size:.8em">أُصلحت حاويات ${n0(x.healed)}</div>` : ''}</td></tr>`;
+  }).join('');
+  const failed = r.runs.filter((x) => (x.failed || []).length);
+  const failedHtml = failed.map((x) => x.failed.map((f) => `<div class="login-message error" style="margin:6px 0">
+      <strong>${esc(x.file)}</strong>: الدفعة ${f.chunk + 1} من ${x.total}، ${n0(f.count)} فاتورة لم تُحفظ (${esc((f.invoices || []).slice(0, 5).join('، '))}${(f.invoices || []).length > 5 ? '…' : ''})<br><small>${esc(f.error || '')}</small></div>`).join('')).join('');
+  const body = `
+    ${r.pendingIndex ? `<div class="login-message info" style="margin-bottom:10px">${n0(r.pendingIndex)} فاتورة محفوظة وفهرس حاوياتها لم يكتمل بعد (يكتمل تلقائيًا كل ٥ دقائق). ${esc(r.pendingList.slice(0, 5).join('، '))}</div>` : ''}
+    ${failedHtml || (r.pendingIndex ? '' : '<div class="login-message success" style="margin-bottom:10px">لا توجد مشاكل: كل الفواتير المرفوعة محفوظة وحاوياتها مفهرسة.</div>')}
+    <div class="table-responsive"><table class="data-table"><thead><tr><th>الملف</th><th>آخر تحديث</th><th>الحالة</th><th>جديد / معدّل / بدون تغيير</th><th>ملاحظات</th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="no-data">لا توجد عمليات رفع مسجلة بعد</td></tr>'}</tbody></table></div>
+    <small class="form-text">الأرقام بعد آخر تحديث (وقت التسجيل). الدفعة الفاشلة لا يُحفظ منها شيء، وإعادة المحاولة آمنة (المحفوظ يُتخطى ولا يتكرر).</small>`;
+  const actions = [];
+  if (r.pendingIndex) actions.push({ label: 'إكمال الفهرس الآن', cls: 'btn-primary', onClick: async () => {
+    try { const x = await api.retryIndex(); closeModal(); alert(`اكتمل فهرس ${x.completed} فاتورة، المتبقي ${x.remaining}`); showUploadReport(focusName); } catch (e) { alert('فشل: ' + e.message); } } });
+  for (const x of failed) {
+    const ctx = lastUploads.get(x.file); const first = Math.min(...x.failed.map((f) => f.chunk));
+    actions.push({ label: ctx ? `إعادة رفع الفاشل (${x.file})` : `الملف ${x.file}: اختر نفس الملف وأعد الرفع`, cls: ctx ? 'btn-primary' : 'btn-outline', onClick: async () => {
+      if (!ctx) { closeModal(); return; }
+      closeModal();
+      try {
+        const res = await api.importFile(ctx.meta, ctx.invoices, { chunkSize: 25, startChunk: first });
+        delete ctx.failed;
+        log(`${x.file}: أُعيد رفع الدفعات من ${first + 1}: جديد ${res.new}، معدّل ${res.changed}، بدون تغيير ${res.unchanged}`, 'success');
+      } catch (e) { log(`${x.file}: فشلت إعادة المحاولة عند الدفعة ${(e.failedChunk ?? 0) + 1}: ${e.message}`, 'error'); }
+      await loadFiles(); showUploadReport(x.file);
+    } });
+  }
+  actions.push({ label: 'إغلاق', onClick: closeModal });
+  openModal('تقرير الرفع', body, actions);
+}
+
 async function doUpload() {
     const input = $('#fileInput');
   const files = [...(input.files || [])];
@@ -621,15 +685,26 @@ async function doUpload() {
       progress.innerHTML = '<div class="progress-bar" style="width:0%"></div>';
       $('#uploadLog').appendChild(progress);
       const bar = progress.firstElementChild;
-      const res = await api.importFile(meta, parsed.invoices, {
+      lastUploads.set(f.name, { meta, invoices: parsed.invoices });
+      let res;
+      try {
+      res = await api.importFile(meta, parsed.invoices, {
         chunkSize: 25,
         onProgress: ({ done, total, invoices }) => {
           bar.style.width = Math.round((done / total) * 100) + '%';
           progress.title = `${done}/${total} — ${invoices} فاتورة`;
         },
       });
+      } catch (e) {
+        log(`${f.name}: توقف الرفع عند الدفعة ${(e.failedChunk ?? 0) + 1} من ${e.totalChunks || '?'}: ${e.message}. الفواتير المحفوظة قبلها سليمة، والدفعة التي فشلت لم يُحفظ منها شيء. افتح "تقرير الرفع" لإعادة المحاولة.`, 'error');
+        const lu = lastUploads.get(f.name); if (lu) lu.failed = { chunk: e.failedChunk ?? 0, total: e.totalChunks || 1, error: e.message };
+        addReportButton(f.name);
+        continue;
+      }
       if (res.skipped) log(`${f.name}: موجود مسبقًا بنفس البصمة (${res.file}) — تم التخطي`, 'info');
       else log(`${f.name}: جديد ${res.new}، معدّل ${res.changed}، بدون تغيير (تم تخطيه) ${res.unchanged}${res.moved ? `، انتقلت من ملف آخر إلى هذا الملف ${res.moved} (آخر رفع هو الأحدث)` : ''} — في ${((Date.now() - started) / 1000).toFixed(1)}ث`, 'success');
+      if (res.pendingIndex) log(`${f.name}: ${res.pendingIndex} فاتورة محفوظة وفهرس حاوياتها سيكتمل تلقائيًا خلال دقائق (أو من تقرير الرفع).`, 'info');
+      addReportButton(f.name);
     }
     await loadFiles();
     if (prevMax != null && window.__announceNew) window.__announceNew(prevMax);

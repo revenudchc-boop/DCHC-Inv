@@ -271,6 +271,8 @@ export class Api {
   }
   // admin
   files() { return this.call('/api/admin/files'); }
+  importReport() { return this.call('/api/admin/import-report'); }
+  retryIndex() { return this.call('/api/admin/import-retry-index', { method: 'POST', body: {} }); }
   users() { return this.call('/api/admin/users'); }
   saveUser(user) { return this.call('/api/admin/users', { method: 'POST', body: user }); }
   importUsers(users, mode, overwritePasswords) { return this.call('/api/admin/users/import', { method: 'POST', body: { users, mode, overwritePasswords } }); }
@@ -280,22 +282,25 @@ export class Api {
    * Upload one parsed file in batches. Calls onProgress({done, total, invoices}).
    * Returns the server's summary.
    */
-  async importFile(meta, invoices, { chunkSize = 25, onProgress, signal } = {}) {
+  async importFile(meta, invoices, { chunkSize = 25, onProgress, signal, startChunk = 0 } = {}) {
     const chunks = Math.ceil(invoices.length / chunkSize);
-    let done = 0;
+    let done = startChunk;
     const totals = { new: 0, changed: 0, unchanged: 0, moved: 0 };
-    for (let i = 0; i < invoices.length; i += chunkSize) {
+    for (let i = startChunk * chunkSize; i < invoices.length; i += chunkSize) {
       if (signal?.aborted) throw new Error('cancelled');
       const slice = invoices.slice(i, i + chunkSize);
-      const res = await this.call('/api/admin/import', {
-        method: 'POST',
-        body: { file: meta, chunk: { index: done, total: chunks }, invoices: slice, last: i + chunkSize >= invoices.length },
-      });
+      let res;
+      try {
+        res = await this.call('/api/admin/import', {
+          method: 'POST',
+          body: { file: meta, chunk: { index: done, total: chunks }, invoices: slice, last: i + chunkSize >= invoices.length },
+        });
+      } catch (e) { e.failedChunk = done; e.totalChunks = chunks; throw e; }
       done++;
-      if (res && res.skipped !== true) { totals.new += res.new || 0; totals.changed += res.changed || 0; totals.unchanged += res.unchanged || 0; totals.moved += res.moved || 0; }
+      if (res && res.skipped !== true) { totals.new += res.new || 0; totals.changed += res.changed || 0; totals.unchanged += res.unchanged || 0; totals.moved += res.moved || 0; totals.pendingIndex = (totals.pendingIndex || 0) + (res.pendingIndex || 0); }
       onProgress?.({ done, total: chunks, totals, invoices: Math.min(i + chunkSize, invoices.length), server: res });
     }
-    return { chunks: done, invoices: invoices.length, ...totals };
+    return { chunks: done, invoices: invoices.length, ...totals, pendingIndex: totals.pendingIndex || 0 };
   }
 }
 
