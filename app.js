@@ -627,11 +627,11 @@ async function showUploadReport(focusName) {
       <td>${n0(x.new)} / ${n0(x.changed)} / ${n0(x.unchanged)}</td>
       <td>${failedN ? `<span style="color:#c0392b">${n0(failedN)} فاتورة لم تُحفظ</span>` : (hasDet(x) ? '' : '-')}${hasDet(x) ? ` <button class="btn btn-outline btn-sm" data-det="${esc(x.file)}">تفاصيل</button>` : ''}${x.healed ? `<div style="font-size:.8em">أُصلحت حاويات ${n0(x.healed)}</div>` : ''}</td></tr>`;
   }).join('');
-  const kindCell = (t, col) => `<span class="status-badge" style="background:${col};color:#fff;white-space:nowrap">${t}</span>`;
+  const kindCell = (t, col) => `<span class="status-badge" style="background:${col};color:#fff;white-space:nowrap;padding:2px 8px">${t}</span>`;
   const rowsOf = (x) => {
     const R = [];
     for (const n of x.newNums || []) R.push([n, kindCell('جديدة', '#16a34a'), '-']);
-    for (const c of x.changes || []) R.push([c.n, kindCell('معدّلة', '#d97706'), (c.d || []).join(' ; ') || 'تغيير في البيانات الداخلية فقط']);
+    for (const c of x.changes || []) R.push([c.n, kindCell('معدّلة', '#d97706'), (c.d && c.d.length) ? c.d : 'تغيير في البيانات الداخلية فقط']);
     for (const m of x.movedNums || []) { const k = m.indexOf(' ('); R.push([k > 0 ? m.slice(0, k) : m, kindCell('منقولة', '#2563eb'), k > 0 ? 'كانت على ملف: ' + m.slice(k + 2, -1) : '']); }
     if (x.dups && x.dups.n) for (const d of x.dups.nums) { const k = d.indexOf(' x'); R.push([k > 0 ? d.slice(0, k) : d, kindCell('مكررة', '#7c3aed'), k > 0 ? 'ظهرت ' + d.slice(k + 2) + ' مرات في الملف (أُخذت آخر نسخة)' : 'ظهرت مرتين في الملف (أُخذت آخر نسخة)']); }
     return R;
@@ -641,9 +641,12 @@ async function showUploadReport(focusName) {
   const detailTable = (x) => {
     const R = rowsOf(x);
     const cut = [x.new > (x.newNums || []).length ? 'الجديدة' : '', x.changed > (x.changes || []).length ? 'المعدّلة' : '', x.moved > (x.movedNums || []).length ? 'المنقولة' : '', x.dups && x.dups.n > x.dups.nums.length ? 'المكررة' : ''].filter(Boolean);
-    const th = 'position:sticky;top:0;background:#f8fafc';
-    return `<div style="margin-bottom:8px"><strong>${esc(x.file)}</strong>: جديد ${n0(x.new)}، معدّل ${n0(x.changed)}${x.moved ? `، منقولة من ملف آخر ${n0(x.moved)}` : ''}${x.dups && x.dups.n ? `، مكررة داخل الملف ${n0(x.dups.n)}` : ''}</div>
-      <div style="max-height:55vh;overflow:auto;border:1px solid rgba(0,0,0,.1);border-radius:6px"><table class="data-table" style="width:100%;font-size:.9em"><thead><tr><th style="${th}">رقم الفاتورة</th><th style="${th}">النوع</th><th style="${th}">التفاصيل</th></tr></thead><tbody>${R.map((q) => `<tr><td dir="ltr" style="white-space:nowrap">${esc(q[0])}</td><td>${q[1]}</td><td dir="auto">${esc(q[2])}</td></tr>`).join('')}</tbody></table></div>${cut.length ? `<div style="font-size:.85em;opacity:.8;margin-top:6px">الجدول يعرض أول الأرقام فقط من: ${cut.join('، ')} (الباقي محسوب في الأعداد).</div>` : ''}`;
+    const th = 'position:sticky;top:0;z-index:1;background:#f1f5f9;padding:8px 10px;text-align:right;font-weight:600';
+    const td = 'white-space:normal;padding:8px 10px;vertical-align:top;border-top:1px solid rgba(0,0,0,.07)';
+    const chip = (t, v) => v ? `<span style="display:inline-block;margin:2px 4px;padding:2px 10px;border-radius:12px;background:#eef2f7;font-size:.9em">${t}: <strong>${n0(v)}</strong></span>` : '';
+    const det = (q) => (Array.isArray(q) ? q : [q]).filter((t) => t !== '').map((t) => `<div dir="auto" style="white-space:normal;max-width:100%;text-align:right;padding:1px 0;word-break:break-word;overflow-wrap:anywhere">${esc(t)}</div>`).join('') || '-';
+    return `<div style="margin-bottom:10px"><div style="font-weight:700;margin-bottom:4px;word-break:break-all" dir="auto">${esc(x.file)}</div>${chip('جديدة', x.new)}${chip('معدّلة', x.changed)}${chip('منقولة', x.moved)}${chip('مكررة', x.dups && x.dups.n)}${chip('بدون تغيير', x.unchanged)}</div>
+      <div style="max-height:min(55vh,520px);overflow:auto;border:1px solid rgba(0,0,0,.12);border-radius:8px;-webkit-overflow-scrolling:touch"><table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:.92em;line-height:1.5"><colgroup><col style="width:36%"><col></colgroup><thead><tr><th style="${th}">رقم الفاتورة / النوع</th><th style="${th}">التفاصيل</th></tr></thead><tbody>${R.map((q) => `<tr><td style="${td}"><a href="#" data-open-inv="${esc(q[0])}" dir="ltr" style="color:#2563eb;text-decoration:underline;font-weight:600;word-break:break-all;display:inline-block">${esc(q[0])}</a><div style="margin-top:4px">${q[1]}</div></td><td style="${td};overflow:hidden">${det(q[2])}</td></tr>`).join('')}</tbody></table></div>${cut.length ? `<div style="font-size:.85em;opacity:.8;margin-top:6px">الجدول يعرض أول الأرقام فقط من: ${cut.join('، ')} (الباقي محسوب في الأعداد).</div>` : ''}<div style="font-size:.82em;opacity:.7;margin-top:4px">اضغط على رقم الفاتورة لفتحها.</div>`;
   };
   const failed = r.runs.filter((x) => (x.failed || []).length);
   const failedHtml = failed.map((x) => x.failed.map((f) => `<div class="login-message error" style="margin:6px 0">
@@ -675,6 +678,7 @@ async function showUploadReport(focusName) {
   document.querySelectorAll('#modalBody [data-det]').forEach((b) => b.addEventListener('click', () => {
     const x = r.runs.find((q) => q.file === b.getAttribute('data-det')); if (!x) return;
     openModal('تفاصيل الرفع', detailTable(x), [{ label: 'رجوع للتقرير', cls: 'btn-primary', onClick: () => showUploadReport(focusName) }, { label: 'إغلاق', onClick: closeModal }]);
+    document.querySelectorAll('#modalBody [data-open-inv]').forEach((a) => a.addEventListener('click', (ev) => { ev.preventDefault(); openInvoice(a.getAttribute('data-open-inv')); }));
   }));
 }
 
