@@ -627,6 +627,9 @@ async function showUploadReport(focusName) {
       <td>${n0(x.new)} / ${n0(x.changed)} / ${n0(x.unchanged)}</td>
       <td>${failedN ? `<span style="color:#c0392b">${n0(failedN)} فاتورة لم تُحفظ</span>` : '-'}${x.healed ? `<div style="font-size:.8em">أُصلحت حاويات ${n0(x.healed)}</div>` : ''}</td></tr>`;
   }).join('');
+  const detailsHtml = r.runs.filter((x) => (x.newNums || []).length || (x.changes || []).length).slice(0, 5).map((x) => `<details style="margin:8px 0"${x.file === focusName ? ' open' : ''}><summary><strong>${esc(x.file)}</strong>: جديد ${n0(x.new)}، معدّل ${n0(x.changed)}</summary>
+      ${(x.newNums || []).length ? `<div style="margin:6px 0"><strong>الجديدة:</strong> <span dir="ltr">${esc(x.newNums.join(", "))}</span>${x.new > x.newNums.length ? ' …' : ''}</div>` : ''}
+      ${(x.changes || []).length ? `<div style="margin:6px 0"><strong>المعدّلة وما تغيّر:</strong>${x.changes.map((c) => `<div style="font-size:.9em;margin:2px 0"><span dir="ltr">${esc(c.n)}</span>: <span dir="ltr">${esc((c.d || []).join(' ; ') || 'تغيير في البيانات الداخلية فقط')}</span></div>`).join('')}${x.changed > x.changes.length ? '<div>…</div>' : ''}</div>` : ''}</details>`).join('');
   const failed = r.runs.filter((x) => (x.failed || []).length);
   const failedHtml = failed.map((x) => x.failed.map((f) => `<div class="login-message error" style="margin:6px 0">
       <strong>${esc(x.file)}</strong>: الدفعة ${f.chunk + 1} من ${x.total}، ${n0(f.count)} فاتورة لم تُحفظ (${esc((f.invoices || []).slice(0, 5).join('، '))}${(f.invoices || []).length > 5 ? '…' : ''})<br><small>${esc(f.error || '')}</small></div>`).join('')).join('');
@@ -634,6 +637,7 @@ async function showUploadReport(focusName) {
     ${r.pendingIndex ? `<div class="login-message info" style="margin-bottom:10px">${n0(r.pendingIndex)} فاتورة محفوظة وفهرس حاوياتها لم يكتمل بعد (يكتمل تلقائيًا كل ٥ دقائق). ${esc(r.pendingList.slice(0, 5).join('، '))}</div>` : ''}
     ${failedHtml || (r.pendingIndex ? '' : '<div class="login-message success" style="margin-bottom:10px">لا توجد مشاكل: كل الفواتير المرفوعة محفوظة وحاوياتها مفهرسة.</div>')}
     <div class="table-responsive"><table class="data-table"><thead><tr><th>الملف</th><th>آخر تحديث</th><th>الحالة</th><th>جديد / معدّل / بدون تغيير</th><th>ملاحظات</th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="no-data">لا توجد عمليات رفع مسجلة بعد</td></tr>'}</tbody></table></div>
+    ${detailsHtml}
     <small class="form-text">الأرقام بعد آخر تحديث (وقت التسجيل). الدفعة الفاشلة لا يُحفظ منها شيء، وإعادة المحاولة آمنة (المحفوظ يُتخطى ولا يتكرر).</small>`;
   const actions = [];
   if (r.pendingIndex) actions.push({ label: 'إكمال الفهرس الآن', cls: 'btn-primary', onClick: async () => {
