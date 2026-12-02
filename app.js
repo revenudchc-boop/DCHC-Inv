@@ -625,13 +625,26 @@ async function showUploadReport(focusName) {
     return `<tr${x.file === focusName ? ' style="background:rgba(0,120,200,.08)"' : ''}><td><strong>${esc(x.file)}</strong><div style="font-size:.8em;opacity:.7">${x.source === 'pc' ? 'من جهاز الكمبيوتر' : 'من الموقع'}</div></td><td>${when(x.updated)}</td>
       <td><span class="status-badge ${st[1]}">${esc(st[0])}</span></td>
       <td>${n0(x.new)} / ${n0(x.changed)} / ${n0(x.unchanged)}</td>
-      <td>${failedN ? `<span style="color:#c0392b">${n0(failedN)} فاتورة لم تُحفظ</span>` : '-'}${x.healed ? `<div style="font-size:.8em">أُصلحت حاويات ${n0(x.healed)}</div>` : ''}</td></tr>`;
+      <td>${failedN ? `<span style="color:#c0392b">${n0(failedN)} فاتورة لم تُحفظ</span>` : (hasDet(x) ? '' : '-')}${hasDet(x) ? ` <button class="btn btn-outline btn-sm" data-det="${esc(x.file)}">تفاصيل</button>` : ''}${x.healed ? `<div style="font-size:.8em">أُصلحت حاويات ${n0(x.healed)}</div>` : ''}</td></tr>`;
   }).join('');
-  const detailsHtml = r.runs.filter((x) => (x.newNums || []).length || (x.changes || []).length || (x.movedNums || []).length || (x.dups && x.dups.n)).slice(0, 5).map((x) => `<details style="margin:8px 0"${x.file === focusName ? ' open' : ''}><summary><strong>${esc(x.file)}</strong>: جديد ${n0(x.new)}، معدّل ${n0(x.changed)}${x.moved ? `، منقولة من ملف آخر ${n0(x.moved)}` : ''}${x.dups && x.dups.n ? `، مكررة داخل الملف ${n0(x.dups.n)}` : ''}</summary>
-      ${(x.newNums || []).length ? `<div style="margin:6px 0"><strong>الجديدة:</strong> <span dir="ltr">${esc(x.newNums.join(", "))}</span>${x.new > x.newNums.length ? ' …' : ''}</div>` : ''}
-      ${(x.changes || []).length ? `<div style="margin:6px 0"><strong>المعدّلة وما تغيّر:</strong>${x.changes.map((c) => `<div style="font-size:.9em;margin:2px 0"><span dir="ltr">${esc(c.n)}</span>: <span dir="ltr">${esc((c.d || []).join(' ; ') || 'تغيير في البيانات الداخلية فقط')}</span></div>`).join('')}${x.changed > x.changes.length ? '<div>…</div>' : ''}</div>` : ''}
-      ${(x.movedNums || []).length ? `<div style="margin:6px 0"><strong>منقولة من ملف آخر (كانت مسجلة على ملف تاني وبقت على هذا):</strong> <span dir="ltr">${esc(x.movedNums.join(', '))}</span>${x.moved > x.movedNums.length ? ' …' : ''}</div>` : ''}
-      ${x.dups && x.dups.n ? `<div style="margin:6px 0"><strong>مكررة داخل الملف (اتحسبت مرة واحدة، وأخدنا آخر نسخة):</strong> <span dir="ltr">${esc(x.dups.nums.join(', '))}</span>${x.dups.n > x.dups.nums.length ? ' …' : ''}</div>` : ''}</details>`).join('');
+  const kindCell = (t, col) => `<span class="status-badge" style="background:${col};color:#fff;white-space:nowrap">${t}</span>`;
+  const rowsOf = (x) => {
+    const R = [];
+    for (const n of x.newNums || []) R.push([n, kindCell('جديدة', '#16a34a'), '-']);
+    for (const c of x.changes || []) R.push([c.n, kindCell('معدّلة', '#d97706'), (c.d || []).join(' ; ') || 'تغيير في البيانات الداخلية فقط']);
+    for (const m of x.movedNums || []) { const k = m.indexOf(' ('); R.push([k > 0 ? m.slice(0, k) : m, kindCell('منقولة', '#2563eb'), k > 0 ? 'كانت على ملف: ' + m.slice(k + 2, -1) : '']); }
+    if (x.dups && x.dups.n) for (const d of x.dups.nums) { const k = d.indexOf(' x'); R.push([k > 0 ? d.slice(0, k) : d, kindCell('مكررة', '#7c3aed'), k > 0 ? 'ظهرت ' + d.slice(k + 2) + ' مرات في الملف (أُخذت آخر نسخة)' : 'ظهرت مرتين في الملف (أُخذت آخر نسخة)']); }
+    return R;
+  };
+  function hasDet(x) { return (x.newNums || []).length || (x.changes || []).length || (x.movedNums || []).length || (x.dups && x.dups.n); }
+  const detailsHtml = '';
+  const detailTable = (x) => {
+    const R = rowsOf(x);
+    const cut = [x.new > (x.newNums || []).length ? 'الجديدة' : '', x.changed > (x.changes || []).length ? 'المعدّلة' : '', x.moved > (x.movedNums || []).length ? 'المنقولة' : '', x.dups && x.dups.n > x.dups.nums.length ? 'المكررة' : ''].filter(Boolean);
+    const th = 'position:sticky;top:0;background:#f8fafc';
+    return `<div style="margin-bottom:8px"><strong>${esc(x.file)}</strong>: جديد ${n0(x.new)}، معدّل ${n0(x.changed)}${x.moved ? `، منقولة من ملف آخر ${n0(x.moved)}` : ''}${x.dups && x.dups.n ? `، مكررة داخل الملف ${n0(x.dups.n)}` : ''}</div>
+      <div style="max-height:55vh;overflow:auto;border:1px solid rgba(0,0,0,.1);border-radius:6px"><table class="data-table" style="width:100%;font-size:.9em"><thead><tr><th style="${th}">رقم الفاتورة</th><th style="${th}">النوع</th><th style="${th}">التفاصيل</th></tr></thead><tbody>${R.map((q) => `<tr><td dir="ltr" style="white-space:nowrap">${esc(q[0])}</td><td>${q[1]}</td><td dir="auto">${esc(q[2])}</td></tr>`).join('')}</tbody></table></div>${cut.length ? `<div style="font-size:.85em;opacity:.8;margin-top:6px">الجدول يعرض أول الأرقام فقط من: ${cut.join('، ')} (الباقي محسوب في الأعداد).</div>` : ''}`;
+  };
   const failed = r.runs.filter((x) => (x.failed || []).length);
   const failedHtml = failed.map((x) => x.failed.map((f) => `<div class="login-message error" style="margin:6px 0">
       <strong>${esc(x.file)}</strong>: الدفعة ${f.chunk + 1} من ${x.total}، ${n0(f.count)} فاتورة لم تُحفظ (${esc((f.invoices || []).slice(0, 5).join('، '))}${(f.invoices || []).length > 5 ? '…' : ''})<br><small>${esc(f.error || '')}</small></div>`).join('')).join('');
@@ -659,6 +672,10 @@ async function showUploadReport(focusName) {
   }
   actions.push({ label: 'إغلاق', onClick: closeModal });
   openModal('تقرير الرفع', body, actions);
+  document.querySelectorAll('#modalBody [data-det]').forEach((b) => b.addEventListener('click', () => {
+    const x = r.runs.find((q) => q.file === b.getAttribute('data-det')); if (!x) return;
+    openModal('تفاصيل الرفع', detailTable(x), [{ label: 'رجوع للتقرير', cls: 'btn-primary', onClick: () => showUploadReport(focusName) }, { label: 'إغلاق', onClick: closeModal }]);
+  }));
 }
 
 async function doUpload() {

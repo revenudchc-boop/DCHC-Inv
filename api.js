@@ -289,7 +289,7 @@ export class Api {
     const invoices = []; const seenN = new Set();
     for (const iv of invoices0) { if (!seenN.has(iv.finalNumber)) { seenN.add(iv.finalNumber); invoices.push(lastOf.get(iv.finalNumber)); } }
     const dupList = [...times].filter(([, n]) => n > 1);
-    const dups = dupList.length ? { n: dupList.length, extra: dupList.reduce((s, [, n]) => s + n - 1, 0), nums: dupList.slice(0, 50).map(([k, n]) => k + (n > 2 ? ' x' + n : '')) } : null;
+    const dups = dupList.length ? { n: dupList.length, extra: dupList.reduce((s, [, n]) => s + n - 1, 0), nums: dupList.slice(0, 500).map(([k, n]) => k + (n > 2 ? ' x' + n : '')) } : null;
     const chunks = Math.ceil(invoices.length / chunkSize);
     let done = startChunk;
     const totals = { new: 0, changed: 0, unchanged: 0, moved: 0 };
