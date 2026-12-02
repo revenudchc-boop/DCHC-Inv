@@ -282,7 +282,14 @@ export class Api {
    * Upload one parsed file in batches. Calls onProgress({done, total, invoices}).
    * Returns the server's summary.
    */
-  async importFile(meta, invoices, { chunkSize = 25, onProgress, signal, startChunk = 0 } = {}) {
+  async importFile(meta, invoices0, { chunkSize = 25, onProgress, signal, startChunk = 0 } = {}) {
+    // same invoice number twice inside one file: keep the LAST copy (what ends up stored anyway), count it once, report the number
+    const lastOf = new Map(), times = new Map();
+    for (const iv of invoices0) { lastOf.set(iv.finalNumber, iv); times.set(iv.finalNumber, (times.get(iv.finalNumber) || 0) + 1); }
+    const invoices = []; const seenN = new Set();
+    for (const iv of invoices0) { if (!seenN.has(iv.finalNumber)) { seenN.add(iv.finalNumber); invoices.push(lastOf.get(iv.finalNumber)); } }
+    const dupList = [...times].filter(([, n]) => n > 1);
+    const dups = dupList.length ? { n: dupList.length, extra: dupList.reduce((s, [, n]) => s + n - 1, 0), nums: dupList.slice(0, 50).map(([k, n]) => k + (n > 2 ? ' x' + n : '')) } : null;
     const chunks = Math.ceil(invoices.length / chunkSize);
     let done = startChunk;
     const totals = { new: 0, changed: 0, unchanged: 0, moved: 0 };
@@ -293,14 +300,14 @@ export class Api {
       try {
         res = await this.call('/api/admin/import', {
           method: 'POST',
-          body: { file: meta, chunk: { index: done, total: chunks }, invoices: slice, last: i + chunkSize >= invoices.length },
+          body: { file: meta, chunk: { index: done, total: chunks }, invoices: slice, last: i + chunkSize >= invoices.length, ...(dups ? { dups } : {}) },
         });
       } catch (e) { e.failedChunk = done; e.totalChunks = chunks; throw e; }
       done++;
       if (res && res.skipped !== true) { totals.new += res.new || 0; totals.changed += res.changed || 0; totals.unchanged += res.unchanged || 0; totals.moved += res.moved || 0; totals.pendingIndex = (totals.pendingIndex || 0) + (res.pendingIndex || 0); }
       onProgress?.({ done, total: chunks, totals, invoices: Math.min(i + chunkSize, invoices.length), server: res });
     }
-    return { chunks: done, invoices: invoices.length, ...totals, pendingIndex: totals.pendingIndex || 0 };
+    return { chunks: done, invoices: invoices.length, dupInFile: dups ? dups.n : 0, ...totals, pendingIndex: totals.pendingIndex || 0 };
   }
 }
 
