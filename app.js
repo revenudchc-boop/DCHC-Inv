@@ -721,9 +721,11 @@ async function showUploadReport(focusName) {
   }
   actions.push({ label: 'إغلاق', onClick: closeModal });
   openModal('تقرير الرفع', body, actions);
+  { const mb = $('#modalActions'); mb.style.justifyContent = 'center'; mb.style.flexWrap = 'wrap'; }
   document.querySelectorAll('#modalBody [data-det]').forEach((b) => b.addEventListener('click', () => {
     const x = r.runs.find((q) => q.file === b.getAttribute('data-det')); if (!x) return;
     openModal('تفاصيل الرفع', detailTable(x), [{ label: 'رجوع للتقرير', cls: 'btn-primary', onClick: () => showUploadReport(focusName) }, { label: 'تنزيل Excel/CSV', onClick: () => downloadRunCsv(x) }, { label: 'إغلاق', onClick: closeModal }]);
+    { const mb = $('#modalActions'); mb.style.justifyContent = 'center'; mb.style.flexWrap = 'wrap'; }
     document.querySelectorAll('#modalBody [data-open-inv]').forEach((a) => a.addEventListener('click', (ev) => { ev.preventDefault(); openInvoice(a.getAttribute('data-open-inv')); }));
   }));
 }
@@ -979,7 +981,7 @@ function openModal(title, bodyHtml, actions = []) {
   $('#modalTitle').textContent = title;
   $('#modalBody').innerHTML = bodyHtml;
   const box = $('#modalActions');
-  box.innerHTML = '';
+  box.innerHTML = ''; box.style.justifyContent = ''; box.style.flexWrap = '';
   for (const a of actions) {
     const b = document.createElement('button');
     b.className = 'btn ' + (a.cls || 'btn-outline');
