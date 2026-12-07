@@ -1049,6 +1049,11 @@ async function bootQR(inv, draft) {
 })();
 
 /* ---- admin-only: delete ONE invoice (own screen: search -> details -> typed confirmation -> archive + delete) ---- */
+/* amount the way the rest of the site shows it: a USAD invoice is stored in EGP, shown as EGP / rate in USAD (rate 48.0215 when missing), EGP beside it */
+function idelAmt(total, currency, rate) {
+  if (currency === 'USAD') { const r = Number(rate) || 48.0215; return `${fmt(Number(total) / r)} USAD <small style="color:#64748b;">(${fmt(total)} EGP)</small>`; }
+  return `${fmt(total)} ${esc(currency || 'EGP')}`;
+}
 async function renderAdminInvoiceDelete(keepMsg) {
   const view = $('#view');
   view.innerHTML = `<div class="card"><div class="card-header"><h3><i class="fas fa-trash-alt"></i> حذف فاتورة</h3></div>
@@ -1070,7 +1075,7 @@ async function renderAdminInvoiceDelete(keepMsg) {
     if (!d.rows.length) { box.innerHTML = '<div class="no-data">لا توجد فاتورة بهذا الرقم</div>'; return; }
     box.innerHTML = `<div style="overflow:auto;"><table class="data-table" style="width:100%;">
       ${actTh(['رقم الفاتورة', 'الحالة', 'العميل', 'الإجمالي', 'الملف المصدر', 'الحاويات', 'المعاينة', ''])}
-      ${d.rows.map((x) => actTd([`<b>${esc(x.finalNumber)}</b>`, esc(x.status || ''), esc(x.customer || ''), `${fmt(x.total)} ${esc(x.currency || '')}`, esc(x.sourceFile || ''), x.containers,
+      ${d.rows.map((x) => actTd([`<b>${esc(x.finalNumber)}</b>`, esc(x.status || ''), esc(x.customer || ''), idelAmt(x.total, x.currency, x.exRate), esc(x.sourceFile || ''), x.containers,
         x.viewedBy ? `تمت (${x.viewedBy})` : 'لم تتم', `<button class="btn btn-outline" data-idel="${esc(x.finalNumber)}"><i class="fas fa-eye"></i> مراجعة وحذف</button>`])).join('')}
     </table></div>${d.truncated ? '<p style="color:#b45309;">النتائج أكثر من 20، اكتب رقمًا أدق.</p>' : ''}`;
     box.querySelectorAll('[data-idel]').forEach((b) => { b.onclick = () => openInvoiceDeletePreview(b.dataset.idel); });
@@ -1086,7 +1091,7 @@ async function openInvoiceDeletePreview(fn) {
   openModal('مراجعة الفاتورة قبل الحذف', `
     <table class="data-table" style="width:100%;">
       ${row('رقم الفاتورة', esc(p.finalNumber))}${row('الحالة', esc(p.status || '-'))}${row('العميل', esc(p.customer || '-'))}
-      ${row('الإجمالي', `${fmt(p.total)} ${esc(p.currency || '')}`)}${row('تاريخ الفاتورة', esc(p.date || '-'))}${row('الملف المصدر', esc(p.sourceFile || '-'))}
+      ${row('الإجمالي', idelAmt(p.total, p.currency, p.exRate))}${row('تاريخ الفاتورة', esc(p.date || '-'))}${row('الملف المصدر', esc(p.sourceFile || '-'))}
       ${row('عدد الحاويات (المحذوفة معها)', p.containerRows)}${row('عدد من عاينها', p.viewedBy)}
     </table>
     ${p.linkedPayments ? `<p style="color:#b45309;margin-top:10px;"><b>تنبيه:</b> مرتبطة بـ ${p.linkedPayments} سداد. السدادات لن تُحذف.</p>` : ''}
@@ -1095,7 +1100,7 @@ async function openInvoiceDeletePreview(fn) {
 }
 function openInvoiceDeleteConfirm(p) {
   openModal('تأكيد حذف الفاتورة', `
-    <p style="font-size:16px;">ستحذف نهائيًا الفاتورة رقم <b style="color:#991b1b;">${esc(p.finalNumber)}</b> (${esc(p.customer || '')}، ${fmt(p.total)} ${esc(p.currency || '')}) مع ${p.containerRows} حاوية.</p>
+    <p style="font-size:16px;">ستحذف نهائيًا الفاتورة رقم <b style="color:#991b1b;">${esc(p.finalNumber)}</b> (${esc(p.customer || '')}، ${idelAmt(p.total, p.currency, p.exRate)}) مع ${p.containerRows} حاوية.</p>
     <p>للتأكيد اكتب رقم الفاتورة:</p>
     <div class="search-field"><input id="idelConfirm" placeholder="${esc(p.finalNumber)}" autocomplete="off" dir="ltr"></div>
     <div id="idelErr" style="color:#dc2626;margin-top:6px;"></div>`,
