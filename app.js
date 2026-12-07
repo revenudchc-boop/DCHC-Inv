@@ -1096,7 +1096,7 @@ async function openInvoiceDeletePreview(fn) {
       ${row('عدد الحاويات (المحذوفة معها)', p.containerRows)}${row('عدد من عاينها', p.viewedBy)}
     </table>
     ${p.linkedPayments ? `<p style="color:#b45309;margin-top:10px;"><b>تنبيه:</b> مرتبطة بـ ${p.linkedPayments} سداد. السدادات لن تُحذف.</p>` : ''}
-    <p style="color:#991b1b;margin-top:10px;">ستحذف الفاتورة <b>${esc(p.finalNumber)}</b> نهائيًا من النظام. تبقى نسخة في الأرشيف للاسترجاع.</p><div id="idelErr" style="color:#dc2626;margin-top:6px;"></div>`,
+    <p style="color:#991b1b;margin-top:10px;">ستحذف الفاتورة <b>${esc(p.finalNumber)}</b> نهائيًا من النظام. تبقى نسخة في الأرشيف للاسترجاع.</p><p style="color:#991b1b;margin-top:6px;">الحذف على قاعدة البيانات اللي أنت عليها فقط (حذف الأساسي لا يمسحها من الاحتياطية). ورفع ملف لسه فيه الفاتورة يرجّعها كفاتورة جديدة.</p><div id="idelErr" style="color:#dc2626;margin-top:6px;"></div>`,
     [{ label: 'حذف نهائي', cls: 'btn-primary', onClick: () => doInvoiceDelete(p) }, { label: 'إلغاء', cls: 'btn-outline', onClick: closeModal }]);
 }
 async function doInvoiceDelete(p) {
