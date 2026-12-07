@@ -139,6 +139,11 @@ async function route() {
       $('[data-nav="admin-activity"]')?.classList.add('active');
       $('#pageTitle').textContent = 'نشاط المستخدمين';
       await renderAdminActivity();
+    } else if (path === 'admin/invoice-delete') {
+      if (ME.userType !== 'admin') { location.hash = '#invoices?type=cash'; return; }
+      $('[data-nav="admin-invoice-delete"]')?.classList.add('active');
+      $('#pageTitle').textContent = 'حذف فاتورة';
+      await renderAdminInvoiceDelete();
     } else if (path === 'admin/users') {
       $('[data-nav="admin-users"]')?.classList.add('active');
       $('#pageTitle').textContent = 'المستخدمون';
@@ -1043,8 +1048,71 @@ async function bootQR(inv, draft) {
   }
 })();
 
+/* ---- admin-only: delete ONE invoice (own screen: search -> details -> typed confirmation -> archive + delete) ---- */
+async function renderAdminInvoiceDelete(keepMsg) {
+  const view = $('#view');
+  view.innerHTML = `<div class="card"><div class="card-header"><h3><i class="fas fa-trash-alt"></i> حذف فاتورة</h3></div>
+    <div class="card-body">
+      <p style="color:#64748b;margin:0 0 10px;">ابحث برقم الفاتورة (كامل أو جزء منه)، راجع بياناتها، ثم أكّد الحذف. تُحفظ نسخة كاملة من الفاتورة وحاوياتها في الأرشيف قبل الحذف.</p>
+      <div id="idelMsg">${keepMsg || ''}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;">
+        <div class="search-field" style="flex:1;min-width:220px;"><label>رقم الفاتورة</label><input id="idelQ" placeholder="مثال: P26-5688 أو 5688" autocomplete="off"></div>
+        <button class="btn btn-primary" id="idelGo"><i class="fas fa-search"></i> بحث</button>
+      </div>
+      <div id="idelRes"></div>
+    </div></div>`;
+  const go = async () => {
+    const q = $('#idelQ').value.trim(); const box = $('#idelRes');
+    if (q.length < 3) { box.innerHTML = '<div class="no-data">اكتب 3 أحرف على الأقل من رقم الفاتورة</div>'; return; }
+    box.innerHTML = '<div class="no-data">جاري البحث...</div>';
+    let d;
+    try { d = await api.call('/api/admin/invoice-search?q=' + encodeURIComponent(q)); } catch (e) { box.innerHTML = `<div class="no-data">خطأ: ${esc(e.message)}</div>`; return; }
+    if (!d.rows.length) { box.innerHTML = '<div class="no-data">لا توجد فاتورة بهذا الرقم</div>'; return; }
+    box.innerHTML = `<div style="overflow:auto;"><table class="data-table" style="width:100%;">
+      ${actTh(['رقم الفاتورة', 'الحالة', 'العميل', 'الإجمالي', 'الملف المصدر', 'الحاويات', 'المعاينة', ''])}
+      ${d.rows.map((x) => actTd([`<b>${esc(x.finalNumber)}</b>`, esc(x.status || ''), esc(x.customer || ''), `${fmt(x.total)} ${esc(x.currency || '')}`, esc(x.sourceFile || ''), x.containers,
+        x.viewedBy ? `تمت (${x.viewedBy})` : 'لم تتم', `<button class="btn btn-outline" data-idel="${esc(x.finalNumber)}"><i class="fas fa-eye"></i> مراجعة وحذف</button>`])).join('')}
+    </table></div>${d.truncated ? '<p style="color:#b45309;">النتائج أكثر من 20، اكتب رقمًا أدق.</p>' : ''}`;
+    box.querySelectorAll('[data-idel]').forEach((b) => { b.onclick = () => openInvoiceDeletePreview(b.dataset.idel); });
+  };
+  $('#idelGo').onclick = go;
+  $('#idelQ').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  $('#idelQ').focus();
+}
+async function openInvoiceDeletePreview(fn) {
+  let p;
+  try { p = await api.call('/api/admin/invoice-delete-preview?finalNumber=' + encodeURIComponent(fn)); } catch (e) { openModal('حذف فاتورة', `<div class="no-data">خطأ: ${esc(e.message)}</div>`, [{ label: 'إغلاق', cls: 'btn-outline', onClick: closeModal }]); return; }
+  const row = (l, v) => `<tr><td style="color:#64748b;width:42%;">${l}</td><td><b>${v}</b></td></tr>`;
+  openModal('مراجعة الفاتورة قبل الحذف', `
+    <table class="data-table" style="width:100%;">
+      ${row('رقم الفاتورة', esc(p.finalNumber))}${row('الحالة', esc(p.status || '-'))}${row('العميل', esc(p.customer || '-'))}
+      ${row('الإجمالي', `${fmt(p.total)} ${esc(p.currency || '')}`)}${row('تاريخ الفاتورة', esc(p.date || '-'))}${row('الملف المصدر', esc(p.sourceFile || '-'))}
+      ${row('عدد الحاويات (المحذوفة معها)', p.containerRows)}${row('عدد من عاينها', p.viewedBy)}
+    </table>
+    ${p.linkedPayments ? `<p style="color:#b45309;margin-top:10px;"><b>تنبيه:</b> مرتبطة بـ ${p.linkedPayments} سداد. السدادات لن تُحذف.</p>` : ''}
+    <p style="color:#991b1b;margin-top:10px;">الحذف نهائي من النظام. تبقى نسخة في الأرشيف للاسترجاع.</p>`,
+    [{ label: 'متابعة للحذف', cls: 'btn-primary', onClick: () => openInvoiceDeleteConfirm(p) }, { label: 'إلغاء', cls: 'btn-outline', onClick: closeModal }]);
+}
+function openInvoiceDeleteConfirm(p) {
+  openModal('تأكيد حذف الفاتورة', `
+    <p style="font-size:16px;">ستحذف نهائيًا الفاتورة رقم <b style="color:#991b1b;">${esc(p.finalNumber)}</b> (${esc(p.customer || '')}، ${fmt(p.total)} ${esc(p.currency || '')}) مع ${p.containerRows} حاوية.</p>
+    <p>للتأكيد اكتب رقم الفاتورة:</p>
+    <div class="search-field"><input id="idelConfirm" placeholder="${esc(p.finalNumber)}" autocomplete="off" dir="ltr"></div>
+    <div id="idelErr" style="color:#dc2626;margin-top:6px;"></div>`,
+    [{ label: 'حذف نهائي', cls: 'btn-primary', onClick: async () => {
+      const typed = $('#idelConfirm').value.trim();
+      if (typed !== p.finalNumber) { $('#idelErr').textContent = 'الرقم المكتوب لا يطابق رقم الفاتورة'; return; }
+      $('#idelErr').textContent = 'جاري الحذف...';
+      try {
+        const r = await api.call('/api/admin/invoice-delete', { method: 'POST', body: { id: p.id, finalNumber: p.finalNumber, confirm: typed } });
+        closeModal();
+        renderAdminInvoiceDelete(`<div style="background:#dcfce7;color:#166534;border-radius:10px;padding:12px;margin-bottom:12px;"><b>تم حذف الفاتورة ${esc(r.finalNumber)}.</b> حاويات محذوفة: ${r.removed.containers}، علامات معاينة: ${r.removed.viewed}. النسخة المحفوظة في الأرشيف رقم <span dir="ltr">${esc(r.archiveId)}</span>.</div>`);
+      } catch (e) { $('#idelErr').textContent = 'تعذّر الحذف: ' + e.message; }
+    } }, { label: 'إلغاء', cls: 'btn-outline', onClick: closeModal }]);
+  setTimeout(() => $('#idelConfirm')?.focus(), 50);
+}
 /* ---- admin-only activity screen ---- */
-const ACT_EV = { login: 'دخول', guest_login: 'دخول زائر', invoice: 'فتح فاتورة', statement: 'كشف حساب', report: 'تقرير', export: 'تصدير', payment: 'سداد' };
+const ACT_EV = { login: 'دخول', guest_login: 'دخول زائر', invoice: 'فتح فاتورة', statement: 'كشف حساب', report: 'تقرير', export: 'تصدير', payment: 'سداد', invoice_delete: 'حذف فاتورة' };
 const actFmt = (t) => t ? new Date(t).toLocaleString('ar-EG') : '-';
 const actAgo = (t) => { if (!t) return '-'; const m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 60000)); return m < 1 ? 'الآن' : m < 60 ? `منذ ${m} د` : m < 1440 ? `منذ ${Math.round(m / 60)} س` : `منذ ${Math.round(m / 1440)} يوم`; };
 const actTh = (a) => `<tr>${a.map((x) => `<th>${x}</th>`).join('')}</tr>`;
