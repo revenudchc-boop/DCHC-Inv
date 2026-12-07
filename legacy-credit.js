@@ -173,8 +173,7 @@ function renderCreditTableView(data) {
         html += `<tr onclick="showCreditDetails('${item.serial}')" class="${selectedClass}" data-serial="${item.serial}" style="cursor: pointer;">
             <td onclick="event.stopPropagation()"><input type="checkbox" class="credit-checkbox" data-serial="${item.serial}" ${isSelected ? 'checked' : ''} onchange="updateSelectedCredit('${item.serial}', this.checked)"></td>
             <td class="viewed-cell" onclick="event.stopPropagation()">
-                <input type="checkbox" class="viewed-checkbox" data-key="${viewKey}" ${isViewed} 
-                       onchange="toggleInvoiceViewed('${viewKey}', this.checked)">
+                <input type="checkbox" class="viewed-checkbox" data-key="${viewKey}" ${isViewed} ${__dchcIsManager() ? 'disabled title="مدير فواتير — للعرض فقط"' : `onchange="toggleInvoiceViewed('${viewKey}', this.checked)"`}>
             </td>
             <td>${item.finalNumber || '-'}${item.draftNumber ? `<br><small>مسودة: ${item.draftNumber}</small>` : ''}</td>
             <td>${item.draftNumber || '-'}</td>

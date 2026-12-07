@@ -1,3 +1,5 @@
+/* manager = every invoice, no admin screen, no payment recording. The pay button shows the status but does nothing. */
+function __dchcIsManager() { try { return !!(window.DCHC && window.DCHC.me && window.DCHC.me.userType === 'manager'); } catch (e) { return false; } }
 /* Ported from the old DCHC-Inv script.js (invoice window, print, Excel, PDF, container details). Data comes from the API through legacy-glue.js. */
 const COMPANY_INFO = {
     name: 'شركة دمياط لتداول الحاويات و البضائع',
@@ -1417,11 +1419,12 @@ function renderTableView(data) {
 				</button>`;
 			}
         
+        // manager: the payment status stays visible, the pay action does not fire
+        if (__dchcIsManager()) paymentCell = paymentCell.replace(/\s*onclick="[^"]*quickPayInvoice[^"]*"/g, '').replace(/<button/g, '<button disabled style="cursor:default;"');
         html += `<tr onclick="window.handleRowClick(${idx}, event)" class="${selectedClass}" data-index="${idx}" data-key="${viewKey}">
             <td onclick="event.stopPropagation()"><input type="checkbox" class="invoice-checkbox" data-index="${idx}" ${isSelected} onchange="updateSelectedInvoices(${idx}, this.checked)"></td>
             <td class="viewed-cell" onclick="event.stopPropagation()">
-                <input type="checkbox" class="viewed-checkbox" data-key="${viewKey}" ${isViewed} 
-                       onchange="toggleInvoiceViewed('${viewKey}', this.checked, '${finalNum}', '${draftNum}')">
+                <input type="checkbox" class="viewed-checkbox" data-key="${viewKey}" ${isViewed} ${__dchcIsManager() ? 'disabled title="مدير فواتير — للعرض فقط"' : `onchange="toggleInvoiceViewed('${viewKey}', this.checked, '${finalNum}', '${draftNum}')"`}>
             </td>
             <td>${inv['final-number'] || '-'} (${invoiceTypeDisplay})</td>
             <td>${inv['draft-number'] || '-'}</td>

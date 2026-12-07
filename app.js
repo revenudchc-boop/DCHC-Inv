@@ -32,12 +32,13 @@ function showApp() {
   $('#loginScreen').style.display = 'none';
   $('#mainApp').style.display = 'block';
   const isAdmin = ME.userType === 'admin';
+  const isManager = ME.userType === 'manager'; // every invoice + invoice tools, no admin screen, no payment recording
   $('#sidebarName').textContent = ME.username || '-';
-  $('#sidebarRole').textContent = ME.kind === 'guest' ? '● زائر' : isAdmin ? '● مدير عام' : '● عميل';
+  $('#sidebarRole').textContent = ME.kind === 'guest' ? '● زائر' : isAdmin ? '● مدير عام' : isManager ? '● مدير فواتير' : '● عميل';
   $('#sidebarAvatar').textContent = (ME.username || 'م').slice(0, 1).toUpperCase();
   $('#adminSection').style.display = isAdmin ? '' : 'none';
   $$('[data-admin]').forEach((a) => (a.style.display = isAdmin ? '' : 'none'));
-  $$('[data-user]').forEach((a) => (a.style.display = ME.kind === 'user' ? '' : 'none'));
+  $$('[data-user]').forEach((a) => (a.style.display = ME.kind === 'user' && !isManager ? '' : 'none'));
   route();
 }
 
@@ -841,7 +842,7 @@ async function loadUsers() {
         <td><strong>${esc(u.username)}</strong></td><td>${esc(u.email || '')}</td>
         <td>${esc(u.taxNumber || '-')}</td><td>${esc(u.contractCustomerId || '-')}</td>
         <td>${esc((u.customerIds || []).join(', ') || '-')}</td>
-        <td>${{ admin: 'مدير', accountant: 'محاسب', customer: 'عميل' }[u.userType] || esc(u.userType)}</td>
+        <td>${{ admin: 'مدير', accountant: 'محاسب', customer: 'عميل', manager: 'مدير فواتير' }[u.userType] || esc(u.userType)}</td>
         <td><span class="status-badge ${esc(u.status)}">${u.status === 'active' ? 'نشط' : 'غير نشط'}</span></td>
         <td>${u.lastLogin ? esc(new Date(u.lastLogin).toLocaleString('ar-EG')) : 'لم يسجل'}</td>
         <td>
@@ -899,7 +900,8 @@ function userForm(u) {
       <div class="search-field"><label>النوع</label><select id="uType">
         <option value="customer" ${u && u.userType === 'customer' ? 'selected' : ''}>عميل</option>
         <option value="accountant" ${u && u.userType === 'accountant' ? 'selected' : ''}>محاسب</option>
-        <option value="admin" ${u && u.userType === 'admin' ? 'selected' : ''}>مدير</option></select></div>
+        <option value="admin" ${u && u.userType === 'admin' ? 'selected' : ''}>مدير</option>
+        <option value="manager" ${u && u.userType === 'manager' ? 'selected' : ''}>مدير فواتير (manager) — كل الفواتير بدون إدارة</option></select></div>
       <div class="search-field"><label>تاريخ بداية الكشف (YYYY-MM-DD)</label><input id="uStart" value="${v('startDate')}"></div>
       <div class="search-field"><label>معرّف تيليجرام (غير مفعّل)</label><input id="uTg" value="${v('telegramChatId')}"></div>
       <div class="search-field"><label>الحالة</label><select id="uStatus">

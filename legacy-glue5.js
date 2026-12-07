@@ -41,7 +41,7 @@
     const rows = r.rows.map((x) => `<tr style="cursor:pointer" onclick="document.getElementById('xDlg').remove();DCHC_open('${esc(x.finalNumber)}')"><td>${esc(x.finalNumber)}</td><td>${esc((x.date || '').slice(0, 10))}</td><td>${esc(x.customer)}</td><td>${Number(x.total || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} ${esc(x.currency)}</td></tr>`).join('');
     const d = dialog('فواتير لم تتم معاينتها', r.count ? `<p>عدد الفواتير: <strong>${r.count}</strong>${r.count > r.rows.length ? ` (أحدث ${r.rows.length})` : ''}</p>
       <div style="max-height:50vh;overflow:auto"><table class="report-table"><thead><tr><th>الفاتورة</th><th>التاريخ</th><th>العميل</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <div style="margin-top:12px"><button class="btn btn-outline btn-sm" id="markAllV">تحديد المعروضة كمعاينة</button></div>` : '<p>كل الفواتير تمت معاينتها ✅</p>');
+      <div style="margin-top:12px;${__dchcIsManager() ? 'display:none;' : ''}"><button class="btn btn-outline btn-sm" id="markAllV">تحديد المعروضة كمعاينة</button></div>` : '<p>كل الفواتير تمت معاينتها ✅</p>');
     d.querySelector('#markAllV')?.addEventListener('click', async () => {
       const keys = r.rows.map((x) => x.finalNumber + '|' + (x.draftNumber || ''));
       await DCHC.api.setViewed(keys); d.remove(); refreshBell(); showNotification('تم التحديد', 'success');
