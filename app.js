@@ -1051,8 +1051,9 @@ async function bootQR(inv, draft) {
 /* ---- admin-only: delete ONE invoice (own screen: search -> details -> typed confirmation -> archive + delete) ---- */
 /* amount the way the rest of the site shows it: a USAD invoice is stored in EGP, shown as EGP / rate in USAD (rate 48.0215 when missing), EGP beside it */
 function idelAmt(total, currency, rate) {
-  if (currency === 'USAD') { const r = Number(rate) || 48.0215; return `${fmt(Number(total) / r)} USAD <small style="color:#64748b;">(${fmt(total)} EGP)</small>`; }
-  return `${fmt(total)} ${esc(currency || 'EGP')}`;
+  const W = (h) => `<span dir="ltr" style="unicode-bidi:isolate;display:inline-block;white-space:nowrap;">${h}</span>`; // one left-to-right unit inside the right-to-left page
+  if (currency === 'USAD') { const r = Number(rate) || 48.0215; return W(`${fmt(Number(total) / r)} USAD <small style="color:#64748b;">(${fmt(total)} EGP)</small>`); }
+  return W(`${fmt(total)} ${esc(currency || 'EGP')}`);
 }
 async function renderAdminInvoiceDelete(keepMsg) {
   const view = $('#view');
