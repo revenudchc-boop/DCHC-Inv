@@ -1096,26 +1096,16 @@ async function openInvoiceDeletePreview(fn) {
       ${row('عدد الحاويات (المحذوفة معها)', p.containerRows)}${row('عدد من عاينها', p.viewedBy)}
     </table>
     ${p.linkedPayments ? `<p style="color:#b45309;margin-top:10px;"><b>تنبيه:</b> مرتبطة بـ ${p.linkedPayments} سداد. السدادات لن تُحذف.</p>` : ''}
-    <p style="color:#991b1b;margin-top:10px;">الحذف نهائي من النظام. تبقى نسخة في الأرشيف للاسترجاع.</p>`,
-    [{ label: 'متابعة للحذف', cls: 'btn-primary', onClick: () => openInvoiceDeleteConfirm(p) }, { label: 'إلغاء', cls: 'btn-outline', onClick: closeModal }]);
+    <p style="color:#991b1b;margin-top:10px;">ستحذف الفاتورة <b>${esc(p.finalNumber)}</b> نهائيًا من النظام. تبقى نسخة في الأرشيف للاسترجاع.</p><div id="idelErr" style="color:#dc2626;margin-top:6px;"></div>`,
+    [{ label: 'حذف نهائي', cls: 'btn-primary', onClick: () => doInvoiceDelete(p) }, { label: 'إلغاء', cls: 'btn-outline', onClick: closeModal }]);
 }
-function openInvoiceDeleteConfirm(p) {
-  openModal('تأكيد حذف الفاتورة', `
-    <p style="font-size:16px;">ستحذف نهائيًا الفاتورة رقم <b style="color:#991b1b;">${esc(p.finalNumber)}</b> (${esc(p.customer || '')}، ${idelAmt(p.total, p.currency, p.exRate)}) مع ${p.containerRows} حاوية.</p>
-    <p>للتأكيد اكتب رقم الفاتورة:</p>
-    <div class="search-field"><input id="idelConfirm" placeholder="${esc(p.finalNumber)}" autocomplete="off" dir="ltr"></div>
-    <div id="idelErr" style="color:#dc2626;margin-top:6px;"></div>`,
-    [{ label: 'حذف نهائي', cls: 'btn-primary', onClick: async () => {
-      const typed = $('#idelConfirm').value.trim();
-      if (typed !== p.finalNumber) { $('#idelErr').textContent = 'الرقم المكتوب لا يطابق رقم الفاتورة'; return; }
-      $('#idelErr').textContent = 'جاري الحذف...';
-      try {
-        const r = await api.call('/api/admin/invoice-delete', { method: 'POST', body: { id: p.id, finalNumber: p.finalNumber, confirm: typed } });
-        closeModal();
-        renderAdminInvoiceDelete(`<div style="background:#dcfce7;color:#166534;border-radius:10px;padding:12px;margin-bottom:12px;"><b>تم حذف الفاتورة ${esc(r.finalNumber)}.</b> حاويات محذوفة: ${r.removed.containers}، علامات معاينة: ${r.removed.viewed}. النسخة المحفوظة في الأرشيف رقم <span dir="ltr">${esc(r.archiveId)}</span>.</div>`);
-      } catch (e) { $('#idelErr').textContent = 'تعذّر الحذف: ' + e.message; }
-    } }, { label: 'إلغاء', cls: 'btn-outline', onClick: closeModal }]);
-  setTimeout(() => $('#idelConfirm')?.focus(), 50);
+async function doInvoiceDelete(p) {
+  const err = $('#idelErr'); if (err) err.textContent = 'جاري الحذف...';
+  try {
+    const r = await api.call('/api/admin/invoice-delete', { method: 'POST', body: { id: p.id, finalNumber: p.finalNumber } });
+    closeModal();
+    renderAdminInvoiceDelete(`<div style="background:#dcfce7;color:#166534;border-radius:10px;padding:12px;margin-bottom:12px;"><b>تم حذف الفاتورة ${esc(r.finalNumber)}.</b> حاويات محذوفة: ${r.removed.containers}، علامات معاينة: ${r.removed.viewed}. النسخة المحفوظة في الأرشيف رقم <span dir="ltr">${esc(r.archiveId)}</span>.</div>`);
+  } catch (e) { if (err) err.textContent = 'تعذّر الحذف: ' + e.message; }
 }
 /* ---- admin-only activity screen ---- */
 const ACT_EV = { login: 'دخول', guest_login: 'دخول زائر', invoice: 'فتح فاتورة', statement: 'كشف حساب', report: 'تقرير', export: 'تصدير', payment: 'سداد', invoice_delete: 'حذف فاتورة' };
