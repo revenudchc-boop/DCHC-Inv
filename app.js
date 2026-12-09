@@ -686,7 +686,7 @@ async function showUploadReport(focusName) {
     return `<tr${x.file === focusName ? ' style="background:rgba(0,120,200,.08)"' : ''}><td><strong>${esc(x.file)}</strong><div style="font-size:.8em;opacity:.7">${x.source === 'pc' ? 'من جهاز الكمبيوتر' : 'من الموقع'}</div></td><td>${when(x.updated)}</td>
       <td><span class="status-badge ${st[1]}">${esc(st[0])}</span></td>
       <td>${n0(x.new)} / ${n0(x.changed)} / ${n0(x.unchanged)}</td>
-      <td>${failedN ? `<span style="color:#c0392b">${n0(failedN)} فاتورة لم تُحفظ</span>` : (hasDet(x) ? '' : '-')}${hasDet(x) ? ` <button class="btn btn-outline btn-sm" data-det="${esc(x.file)}">تفاصيل</button>` : ''}${x.healed ? `<div style="font-size:.8em">أُصلحت حاويات ${n0(x.healed)}</div>` : ''}</td></tr>`;
+      <td>${failedN ? `<span style="color:#c0392b">${n0(failedN)} فاتورة لم تُحفظ</span>` : ''}${(x.rateWarn && x.rateWarn.n) ? `<span style="color:#b7791f"> ⚠ ${n0(x.rateWarn.n)} سعر صرف مختلف</span>` : ''}${!failedN && !(x.rateWarn && x.rateWarn.n) && !hasDet(x) ? '-' : ''}${hasDet(x) ? ` <button class="btn btn-outline btn-sm" data-det="${esc(x.file)}">تفاصيل</button>` : ''}${x.healed ? `<div style="font-size:.8em">أُصلحت حاويات ${n0(x.healed)}</div>` : ''}</td></tr>`;
   }).join('');
   function hasDet(x) { return (x.newNums || []).length || (x.changes || []).length || (x.movedNums || []).length || (x.dups && x.dups.n); }
   const detailsHtml = '';
@@ -785,6 +785,7 @@ async function doUpload() {
       }
       if (res.skipped) log(`${f.name}: موجود مسبقًا بنفس البصمة (${res.file}) — تم التخطي`, 'info');
       else log(`${f.name}: جديد ${res.new}، معدّل ${res.changed}، بدون تغيير (تم تخطيه) ${res.unchanged}${res.moved ? `، انتقلت من ملف آخر إلى هذا الملف ${res.moved} (آخر رفع هو الأحدث)` : ''} — في ${((Date.now() - started) / 1000).toFixed(1)}ث`, 'success');
+      if (res.rateWarnings && res.rateWarnings.length) log(`${f.name}: تحذير — ${res.rateWarnings.length} فاتورة سعر صرف سطورها مختلف عن سعر الفاتورة: ${res.rateWarnings.slice(0, 8).map((w) => `${w.n} (${w.lineRates.join('/')} مقابل ${w.invoiceRate})`).join('، ')}${res.rateWarnings.length > 8 ? '…' : ''}. اتحفظت زي ما هي، راجعها.`, 'error');
       if (res.pendingIndex) log(`${f.name}: ${res.pendingIndex} فاتورة محفوظة وفهرس حاوياتها سيكتمل تلقائيًا خلال دقائق (أو من تقرير الرفع).`, 'info');
       addReportButton(f.name);
     }

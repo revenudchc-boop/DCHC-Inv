@@ -293,6 +293,7 @@ export class Api {
     const chunks = Math.ceil(invoices.length / chunkSize);
     let done = startChunk;
     const totals = { new: 0, changed: 0, unchanged: 0, moved: 0 };
+    const rateWarnings = [];
     for (let i = startChunk * chunkSize; i < invoices.length; i += chunkSize) {
       if (signal?.aborted) throw new Error('cancelled');
       const slice = invoices.slice(i, i + chunkSize);
@@ -304,10 +305,10 @@ export class Api {
         });
       } catch (e) { e.failedChunk = done; e.totalChunks = chunks; throw e; }
       done++;
-      if (res && res.skipped !== true) { totals.new += res.new || 0; totals.changed += res.changed || 0; totals.unchanged += res.unchanged || 0; totals.moved += res.moved || 0; totals.pendingIndex = (totals.pendingIndex || 0) + (res.pendingIndex || 0); }
+      if (res && res.skipped !== true) { if (Array.isArray(res.rateWarnings)) rateWarnings.push(...res.rateWarnings); totals.new += res.new || 0; totals.changed += res.changed || 0; totals.unchanged += res.unchanged || 0; totals.moved += res.moved || 0; totals.pendingIndex = (totals.pendingIndex || 0) + (res.pendingIndex || 0); }
       onProgress?.({ done, total: chunks, totals, invoices: Math.min(i + chunkSize, invoices.length), server: res });
     }
-    return { chunks: done, invoices: invoices.length, dupInFile: dups ? dups.n : 0, ...totals, pendingIndex: totals.pendingIndex || 0 };
+    return { chunks: done, invoices: invoices.length, dupInFile: dups ? dups.n : 0, ...totals, rateWarnings, pendingIndex: totals.pendingIndex || 0 };
   }
 }
 
