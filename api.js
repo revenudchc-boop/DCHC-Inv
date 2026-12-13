@@ -219,8 +219,14 @@ export class Api {
     if (path === '/api/login' || path === '/api/guest') { if (res.ok && data && data.token) this._setTok(data.token); }
     if (path === '/api/logout') this._setTok('');
     if (!res.ok) {
-      const err = new Error(data?.error || `HTTP ${res.status}`);
+      const disabled = data?.error === 'disabled';
+      const err = new Error(disabled ? (data.message || 'تم إيقاف حسابك. يرجى التواصل مع إدارة النظام.') : (data?.error || `HTTP ${res.status}`));
       err.status = res.status;
+      err.code = data?.error || null;
+      if (disabled) {
+        this._setTok('');
+        try { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('dchc:disabled', { detail: err.message })); } catch {}
+      }
       throw err;
     }
     return data;

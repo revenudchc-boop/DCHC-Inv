@@ -16,6 +16,14 @@ const state = { type: 'cash', page: 1, perPage: 25, filters: {}, rows: [], total
 
 /* ------------------------------------------------------------- login */
 
+// A disabled user with an open session: the API answers 'disabled' on the next request, so drop them to the login screen with the admin's message.
+window.addEventListener('dchc:disabled', (ev) => {
+  ME = null;
+  try { viewedInvoices.clear(); } catch {}
+  try { closeModal(); } catch {}
+  showLogin(String(ev.detail || 'تم إيقاف حسابك. يرجى التواصل مع إدارة النظام.'));
+});
+
 function showLogin(msg, kind = 'error') {
   $('#loginScreen').style.display = 'flex';
   $('#mainApp').style.display = 'none';
@@ -51,6 +59,7 @@ async function doLogin() {
     ME = await api.me();
     showApp();
   } catch (e) {
+    if (e.code === 'disabled') return showLogin(e.message);
     showLogin(e.message === 'invalid credentials' ? 'بيانات الدخول غير صحيحة' : /too many/.test(e.message) ? 'محاولات كثيرة خاطئة. حاول مرة أخرى بعد 15 دقيقة.' : 'تعذر تسجيل الدخول: ' + e.message);
   }
 }
@@ -908,6 +917,7 @@ function userForm(u) {
       <div class="search-field"><label>الحالة</label><select id="uStatus">
         <option value="active" ${!u || u.status === 'active' ? 'selected' : ''}>نشط</option>
         <option value="disabled" ${u && u.status === 'disabled' ? 'selected' : ''}>موقوف</option></select></div>
+      <div class="search-field" style="grid-column:1/-1;"><label>رسالة الإيقاف (تظهر للمستخدم عند محاولة الدخول أو أثناء استخدامه)</label><input id="uDisabledMsg" maxlength="500" value="${v('disabledMessage')}" placeholder="اتركها فارغة لرسالة افتراضية: تم إيقاف حسابك، يرجى التواصل مع إدارة النظام"></div>
       <div class="search-field"><label>الرقم الضريبي</label><input id="uTax" value="${v('taxNumber')}"></div>
       <div class="search-field"><label>عميل العقد</label><input id="uContract" value="${v('contractCustomerId')}"></div>
       ${chipsHtml('uCustIds', u && u.customerIds, 'العملاء المرتبطون', 'ابحث أو اكتب ثم Enter', 'custList')}
@@ -921,6 +931,7 @@ function userForm(u) {
         password: $('#uPass').value || undefined,
         userType: $('#uType').value,
         status: $('#uStatus').value,
+        disabledMessage: $('#uDisabledMsg').value.trim() || null,
         startDate: $('#uStart').value.trim() || null,
         telegramChatId: $('#uTg').value.trim(),
         language: (u && u.language) || null,
