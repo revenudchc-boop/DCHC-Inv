@@ -274,7 +274,7 @@ function renderCardsView(data) {
         let displayAmount, displayCurrency;
         if (currency === 'USAD') {
             displayAmount = (totalOriginal / exRate).toFixed(2);
-            displayCurrency = 'USAD';
+            displayCurrency = 'USD';
         } else {
             displayAmount = totalOriginal.toFixed(2);
             displayCurrency = 'EGP';
@@ -433,7 +433,7 @@ window.exportSelectedContainers = async function() {
                 // إذا كان نفس الـ charge يحتوي على أكثر من حاوية، نقسم بالتساوي
                 const amountPerContainer = amountInDisplayCurrency / numContainersInCharge;
                 
-                const displayCurrency = (isPostponed && currency === 'USAD') ? 'USAD' : 'EGP';
+                const displayCurrency = (isPostponed && currency === 'USAD') ? 'USD' : 'EGP';
                 
                 // ✅ تحديد عدد المنازل العشرية حسب العملة
                 const decimals = (displayCurrency === 'EGP') ? 4 : 2;

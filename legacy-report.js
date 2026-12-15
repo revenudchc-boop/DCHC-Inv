@@ -191,7 +191,7 @@ function generateReportHTML(invoices, reportInfo, logoBase64) {
         if (currency === 'USAD') {
             usadAmount = ((inv['total-charges'] || 0) / exchangeRate).toFixed(2);
             usadTax = ((inv['total-taxes'] || 0) / exchangeRate).toFixed(2);
-            finalDisplay = (total / exchangeRate).toFixed(2) + ' USAD';
+            finalDisplay = (total / exchangeRate).toFixed(2) + ' USD';
         } else {
             egpAmount = (inv['total-charges'] || 0).toFixed(2);
             egpTax = (inv['total-taxes'] || 0).toFixed(2);
@@ -273,7 +273,7 @@ function generateReportHTML(invoices, reportInfo, logoBase64) {
             <span><strong>عدد الفواتير:</strong> ${count}</span>
         </div>
         <table class="report-table">
-            <thead><tr><th>م</th><th>رقم الفاتورة</th><th>تاريخ الفاتورة</th><th>اسم السفينة</th><th>تاريخ الرحلة</th><th>العملة</th><th>المبلغ (USAD)</th><th>الضريبة (USAD)</th><th>المبلغ (EGP)</th><th>الضريبة (EGP)</th><th>الإجمالي النهائي</th></tr></thead>
+            <thead><tr><th>م</th><th>رقم الفاتورة</th><th>تاريخ الفاتورة</th><th>اسم السفينة</th><th>تاريخ الرحلة</th><th>العملة</th><th>المبلغ (USD)</th><th>الضريبة (USD)</th><th>المبلغ (EGP)</th><th>الضريبة (EGP)</th><th>الإجمالي النهائي</th></tr></thead>
             <tbody>${rows}
             ${credits.map((c, i) => 
                 '<tr style="background: rgba(247,37,133,0.05);">' +
@@ -287,17 +287,17 @@ function generateReportHTML(invoices, reportInfo, logoBase64) {
                 '<td>' + (c.currency === 'USAD' ? (-c.displayTax || 0).toFixed(2) : '-') + '</td>' +
                 '<td>' + (c.currency !== 'USAD' ? (-c.displayAmount || 0).toFixed(2) : '-') + '</td>' +
                 '<td>' + (c.currency !== 'USAD' ? (-c.displayTax || 0).toFixed(2) : '-') + '</td>' +
-                '<td style="color:#f72585; font-weight:bold;">' + (-(c.displayAmount + c.displayTax) || 0).toFixed(2) + ' ' + (c.currency === 'USAD' ? 'USAD' : 'EGP') + '</td>' +
+                '<td style="color:#f72585; font-weight:bold;">' + (-(c.displayAmount + c.displayTax) || 0).toFixed(2) + ' ' + (c.currency === 'USAD' ? 'USD' : 'EGP') + '</td>' +
                 '</tr>'
             ).join('')}
 			</tbody>
         </table>
         
         <div class="summary-section">
-            <div class="summary-box"><h4>📊 ملخص العملة USAD</h4>
-				<div class="summary-row"><span>إجمالي المبلغ (USAD):</span><span style="font-weight: bold; font-size: 1.1em;">${totals.usadCharges.toFixed(2)} دولار</span></div>
-				<div class="summary-row"><span>إجمالي الضريبة (USAD):</span><span style="font-weight: bold; font-size: 1.1em;">${totals.usadTaxes.toFixed(2)} دولار</span></div>
-				<div class="summary-row total"><span>الإجمالي الكلي (USAD):</span><span style="font-weight: bold; font-size: 1.1em;">${totals.usadTotal.toFixed(2)} دولار</span></div>
+            <div class="summary-box"><h4>📊 ملخص العملة USD</h4>
+				<div class="summary-row"><span>إجمالي المبلغ (USD):</span><span style="font-weight: bold; font-size: 1.1em;">${totals.usadCharges.toFixed(2)} دولار</span></div>
+				<div class="summary-row"><span>إجمالي الضريبة (USD):</span><span style="font-weight: bold; font-size: 1.1em;">${totals.usadTaxes.toFixed(2)} دولار</span></div>
+				<div class="summary-row total"><span>الإجمالي الكلي (USD):</span><span style="font-weight: bold; font-size: 1.1em;">${totals.usadTotal.toFixed(2)} دولار</span></div>
             </div>
             <div class="summary-box"><h4>📊 ملخص العملة EGP</h4>
 				<div class="summary-row"><span>إجمالي المبلغ (EGP):</span><span style="font-weight: bold; font-size: 1.1em;">${totals.egpCharges.toFixed(2)} جنيه</span></div>

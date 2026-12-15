@@ -23,8 +23,8 @@ window.closeReports = function() {
 
 
 function __cur(x, m) { const c = m.cur || (m.cur = {}); const e = c[x.currency] || (c[x.currency] = { count: 0, total: 0, taxes: 0 }); e.count += x.count; e.total += x.total; e.taxes += x.taxes; m.count = (m.count || 0) + x.count; }
-function __fmt(m, f) { const parts = ['EGP', 'USAD'].filter(k => m.cur && m.cur[k]).map(k => formatNumberWithCommas(f(m.cur[k]).toFixed(2)) + ' ' + k); return parts.length ? parts.join('<br>') : '-'; }
-function __tot(map) { const t = {}; map.forEach(m => Object.keys(m.cur || {}).forEach(k => { t[k] = (t[k] || 0) + m.cur[k].total; })); return ['EGP', 'USAD'].filter(k => t[k] != null).map(k => formatNumberWithCommas(t[k].toFixed(2)) + ' ' + k).join(' + ') || '0'; }
+function __fmt(m, f) { const parts = ['EGP', 'USAD'].filter(k => m.cur && m.cur[k]).map(k => formatNumberWithCommas(f(m.cur[k]).toFixed(2)) + ' ' + (k === 'USAD' ? 'USD' : k)); return parts.length ? parts.join('<br>') : '-'; }
+function __tot(map) { const t = {}; map.forEach(m => Object.keys(m.cur || {}).forEach(k => { t[k] = (t[k] || 0) + m.cur[k].total; })); return ['EGP', 'USAD'].filter(k => t[k] != null).map(k => formatNumberWithCommas(t[k].toFixed(2)) + ' ' + (k === 'USAD' ? 'USD' : k)).join(' + ') || '0'; }
 function __rank(m) { const e = m.cur || {}; return (e.EGP ? e.EGP.total : 0) + (e.USAD ? e.USAD.total * 48.0215 : 0); } // ordering only, never shown
 async function generateDailyReport() {
     const __g = await window.__reportGroups('daily');

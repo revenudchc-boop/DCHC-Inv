@@ -197,7 +197,7 @@ window.exportContainerDetails = async function(groupIndex) {
             totalAmount += parseFloat(amt.toFixed(2));
             exportData.push([
                 (idx + 1).toString(), r.containerNumber, r.eventFrom, r.eventTo, String(r.days),
-                (line.rate || 0).toFixed(2), amt.toFixed(2), _isUsd ? 'USAD' : 'EGP'
+                (line.rate || 0).toFixed(2), amt.toFixed(2), _isUsd ? 'USD' : 'EGP'
             ]);
         });
     } else {
@@ -210,14 +210,14 @@ window.exportContainerDetails = async function(groupIndex) {
             exportData.push([
                 (idx + 1).toString(), container, dateInfo.from, dateInfo.to, dateInfo.days.toString(),
                 (charge['rate-billed'] || 0).toFixed(2), amountPerContainer,
-                (isPostponed && currency === 'USAD') ? 'USAD' : 'EGP'
+                (isPostponed && currency === 'USAD') ? 'USD' : 'EGP'
             ]);
         });
     }
 
-    exportData.push([], ['الإجمالي', '', '', '', '', '', totalAmount.toFixed(2), (isPostponed && currency === 'USAD') ? 'USAD' : 'EGP']);
+    exportData.push([], ['الإجمالي', '', '', '', '', '', totalAmount.toFixed(2), (isPostponed && currency === 'USAD') ? 'USD' : 'EGP']);
     exportData.push([], ['ملخص البند:'], ['الوصف:', charge.description || '-'], ['النوع:', charge['event-type-id'] || '-'], ['عدد الحاويات:', formatContainerCountLabel(charge.containerNumbers.length, (charge.lines && charge.lines.length) || charge.containerNumbers.length)], ['إجمالي المبلغ:', charge.amount.toFixed(2), 'جنيه']);
-    if (isPostponed && currency === 'USAD') exportData.push(['المبلغ بعد سعر الصرف:', (charge.amount / exRate).toFixed(2), 'USAD']);
+    if (isPostponed && currency === 'USAD') exportData.push(['المبلغ بعد سعر الصرف:', (charge.amount / exRate).toFixed(2), 'USD']);
 
     showProgress('جاري إنشاء ملف Excel...', 70);
     try {
@@ -511,7 +511,7 @@ if (modalTitle) {
     let totalChargesDisplay, totalTaxesDisplay, displayTotal;
     
     if (isPostponed && currency === 'USAD') {
-        displayCurrency = 'USAD';
+        displayCurrency = 'USD';
         totalChargesDisplay = (inv['total-charges'] || 0) / exRate;
         totalTaxesDisplay = (inv['total-taxes'] || 0) / exRate;
         displayTotal = adjustedTotal / exRate;
@@ -837,7 +837,7 @@ if (isPostponed) {
                 <div class="info-box" style="background: #f8f9fa; padding: 12px; border-radius: 8px; border-right: 4px solid #4361ee;">
                     <h4 style="color: #4361ee; margin-bottom: 8px; font-size: 0.95em; display: flex; align-items: center; gap: 5px;"><i class="fas fa-info-circle"></i> معلومات إضافية</h4>
                     <div class="info-row" style="display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #dee2e6; font-size:0.85em;"><span>الحالة:</span><span>${inv['status'] || '-'}</span></div>
-                    <div class="info-row" style="display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #dee2e6; font-size:0.85em;"><span>العملة:</span><span>${inv['currency'] || '-'}</span></div>
+                    <div class="info-row" style="display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #dee2e6; font-size:0.85em;"><span>العملة:</span><span>${inv['currency'] === 'USAD' ? 'USD' : (inv['currency'] || '-')}</span></div>
                     <div class="info-row" style="display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #dee2e6; font-size:0.85em;"><span>المنشأة:</span><span>${facilityDisplay}</span></div>
                     ${exchangeRateRow}
                 </div>
@@ -1268,7 +1268,7 @@ window.exportInvoiceExcel = function() {
     let csv = "الوصف,النوع,العدد,أيام التخزين,سعر الوحدة,المبلغ,العملة,تاريخ الصرف\n";
     inv.charges.forEach(c => {
         let amountDisplay = (isPostponed && currency === 'USAD') ? (c.amount / exRate).toFixed(2) : (c.amount).toFixed(2);
-        const displayCurrency = (isPostponed && currency === 'USAD') ? 'USAD' : 'EGP';
+        const displayCurrency = (isPostponed && currency === 'USAD') ? 'USD' : 'EGP';
         const date = c['paid-thru-day'] || c['created'] || '';
         const fmtDate = date ? new Date(date).toLocaleDateString('ar-EG') : '-';
         csv += `"${xmlDecode(c.description)}","${c['event-type-id']}",${c.quantity},${c['storage-days']},${c['rate-billed']},${amountDisplay},"${displayCurrency}","${fmtDate}"\n`;
@@ -1366,7 +1366,7 @@ function renderTableView(data) {
         let displayAmount, displayCurrency;
         if (currency === 'USAD') {
             displayAmount = (totalOriginal / exRate).toFixed(2);
-            displayCurrency = 'USAD';
+            displayCurrency = 'USD';
         } else {
             displayAmount = totalOriginal.toFixed(2);
             displayCurrency = 'EGP';

@@ -259,7 +259,7 @@ async function loadInvoices() {
         <td>${esc(r.contractCustomer || '')}</td>
         <td>${esc(r.vessel || '')}</td>
         <td>${esc(r.blNumber || '')}</td>
-        <td class="currency-amount">${fmt(r.total)} ${esc(r.currency || '')}</td>
+        <td class="currency-amount">${fmt(r.total)} ${esc(r.currency === 'USAD' ? 'USD' : (r.currency || ''))}</td>
         <td class="currency-amount">${fmt(r.taxes)}</td>
         <td class="currency-amount">${fmt(r.owed)}</td>
         <td><button class="btn btn-sm btn-outline" data-open="${esc(r.finalNumber)}"><i class="fas fa-eye"></i></button></td>
@@ -1066,7 +1066,7 @@ async function bootQR(inv, draft) {
 /* amount the way the rest of the site shows it: a USAD invoice is stored in EGP, shown as EGP / rate in USAD (rate 48.0215 when missing), EGP beside it */
 function idelAmt(total, currency, rate) {
   const W = (h) => `<span dir="ltr" style="unicode-bidi:isolate;display:inline-block;white-space:nowrap;">${h}</span>`; // one left-to-right unit inside the right-to-left page
-  if (currency === 'USAD') { const r = Number(rate) || 48.0215; return W(`${fmt(Number(total) / r)} USAD <small style="color:#64748b;">(${fmt(total)} EGP)</small>`); }
+  if (currency === 'USAD') { const r = Number(rate) || 48.0215; return W(`${fmt(Number(total) / r)} USD <small style="color:#64748b;">(${fmt(total)} EGP)</small>`); }
   return W(`${fmt(total)} ${esc(currency || 'EGP')}`);
 }
 async function renderAdminInvoiceDelete(keepMsg) {

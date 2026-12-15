@@ -99,7 +99,7 @@ function renderCreditCardsView(data) {
         const net = item.displayAmount;                 // صافي إشعار الخصم
         const tax = item.displayTax;                    // إجمالي الضرائب
         const total = net + tax;                        // إجمالي الإشعار بعد الضريبة
-        const currencySymbol = item.currency === 'USAD' ? 'USAD' : 'EGP';
+        const currencySymbol = item.currency === 'USAD' ? 'USD' : 'EGP';
 
         html += `
             <div class="invoice-card" onclick="showCreditDetails('${item.serial}')" style="cursor: pointer;">
@@ -163,7 +163,7 @@ function renderCreditTableView(data) {
         const net = item.displayAmount;
         const tax = item.displayTax;
         const total = net + tax;
-        const currencySymbol = item.currency === 'USAD' ? 'USAD' : 'EGP';
+        const currencySymbol = item.currency === 'USAD' ? 'USD' : 'EGP';
         const isSelected = selectedCreditNotes.has(item.serial);
         const selectedClass = isSelected ? 'selected-row' : '';
 
@@ -280,7 +280,7 @@ function showCreditDetails(serial) {
     const net = item.displayAmount;
     const tax = item.displayTax;
     const total = net + tax;
-    const currencySymbol = item.currency === 'USAD' ? 'USAD' : 'EGP';
+    const currencySymbol = item.currency === 'USAD' ? 'USD' : 'EGP';
     const logoSrc = companyLogoBase64 ? companyLogoBase64 : '';
 
     // جدول البنود بدون عمود "رقم الفاتورة الأصلية"
@@ -443,7 +443,7 @@ function exportSelectedCreditExcel() {
         const net = item.displayAmount;
         const tax = item.displayTax;
         const total = net + tax;
-        const currencySymbol = item.currency === 'USAD' ? 'USAD' : 'EGP';
+        const currencySymbol = item.currency === 'USAD' ? 'USD' : 'EGP';
 
         excelData.push([
             item.finalNumber || '',
@@ -643,7 +643,7 @@ function generateCreditPrintHTML(item) {
     const net = item.displayAmount;
     const tax = item.displayTax;
     const total = net + tax;
-    const currencySymbol = item.currency === 'USAD' ? 'USAD' : 'EGP';
+    const currencySymbol = item.currency === 'USAD' ? 'USD' : 'EGP';
     const logoSrc = companyLogoBase64 ? companyLogoBase64 : '';
 
     let itemsHtml = '';
@@ -973,7 +973,7 @@ window.exportCreditNoteExcel = function() {
     const net = item.displayAmount;
     const tax = item.displayTax;
     const total = net + tax;
-    const currencySymbol = item.currency === 'USAD' ? 'USAD' : 'EGP';
+    const currencySymbol = item.currency === 'USAD' ? 'USD' : 'EGP';
     
     const excelData = [
         ['إشعار خصم'],
