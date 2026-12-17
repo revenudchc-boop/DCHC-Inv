@@ -245,11 +245,12 @@ export class Api {
     const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v !== null && v !== undefined));
     return this.call(`/api/invoices?${q}`);
   }
-  async publicInvoice(inv, draft) {
-    const res = await fetch(this.base + `/api/public-invoice?invoice=${encodeURIComponent(inv)}${draft ? '&draft=' + encodeURIComponent(draft) : ''}`, { credentials: 'omit' });
+  async publicInvoice(token) {
+    const res = await fetch(this.base + `/api/public-invoice?t=${encodeURIComponent(token)}`, { credentials: 'omit' });
     if (!res.ok) throw new Error('not found');
     return res.json();
   }
+  invoiceToken(finalNumber) { return this.call(`/api/invoices/${encodeURIComponent(finalNumber)}/public-token`, { method: 'POST' }); }
   invoice(finalNumber) { return this.call(`/api/invoices/${encodeURIComponent(finalNumber)}`); }
   containers(number) { return this.call(`/api/containers/${encodeURIComponent(number)}`); }
   containerLookup(list) { return this.call('/api/containers/lookup', { method: 'POST', body: { list } }); }

@@ -1003,7 +1003,7 @@ window.toggleContainers = function(index) {
 };
 
 // دالة الطباعة المعدلة
-window.printInvoice = function() {
+window.printInvoice = async function() {
     if (currentDisplayType === 'credit') {
         printCreditNote();
         return;
@@ -1015,6 +1015,7 @@ window.printInvoice = function() {
     const inv = invoicesData[selectedInvoiceIndex];
     const invoiceNumber = inv['final-number'] || '';
     const draftNumber = inv['draft-number'] || '';
+    const qrLink = await getInvoiceLink(invoiceNumber);
     
     const printWindow = window.open('', '_blank', 'width=1200,height=800');
     const contentHTML = content.outerHTML;
@@ -1212,7 +1213,7 @@ function printCreditNote() {
                             container.appendChild(canvas);
                             
                             // إنشاء QR code
-                            QRCode.toCanvas(canvas, '${COMPANY_INFO.baseUrl}?invoice=${encodeURIComponent(invoiceNumber)}${draftNumber ? '&draft=' + encodeURIComponent(draftNumber) : ''}', {
+                            QRCode.toCanvas(canvas, ${JSON.stringify(qrLink)}, {
                                 width: 100,
                                 margin: 1,
                                 color: { dark: '#000000', light: '#ffffff' },
@@ -1466,14 +1467,25 @@ window.closeReports = function() {
     document.getElementById('dataViewContainer').style.display = 'block';
     document.getElementById('pagination').style.display = 'flex';
 };
-function getInvoiceLink(invoiceNumber, draftNumber = '') {
-    let url = `${COMPANY_INFO.baseUrl}?invoice=${encodeURIComponent(invoiceNumber)}`;
-    if (draftNumber) {
-        url += `&draft=${encodeURIComponent(draftNumber)}`;
+const __invoiceLinks = new Map();
+async function getInvoiceLink(invoiceNumber) {
+    if (!invoiceNumber) return '';
+    if (__invoiceLinks.has(invoiceNumber)) return __invoiceLinks.get(invoiceNumber);
+    try {
+        const api = window.DCHC && window.DCHC.api;
+        if (!api || !api.invoiceToken) return '';
+        const r = await api.invoiceToken(invoiceNumber);
+        const tok = r && r.token ? String(r.token) : '';
+        if (!tok) return '';
+        const url = `${COMPANY_INFO.baseUrl}?t=${encodeURIComponent(tok)}`;
+        __invoiceLinks.set(invoiceNumber, url);
+        return url;
+    } catch (e) {
+        console.error('تعذر إنشاء لينك الفاتورة:', e);
+        return '';
     }
-    return url;
 }
-function generateQRCode(invoiceNumber, draftNumber, containerId, size = 100) {
+async function generateQRCode(invoiceNumber, draftNumber, containerId, size = 100) {
     const container = document.getElementById(containerId);
     if (!container) return;
     
@@ -1487,7 +1499,9 @@ function generateQRCode(invoiceNumber, draftNumber, containerId, size = 100) {
     container.appendChild(canvas);
     
     try {
-        QRCode.toCanvas(canvas, getInvoiceLink(invoiceNumber, draftNumber), {
+        const link = await getInvoiceLink(invoiceNumber);
+        if (!link) { container.innerHTML = ''; return; }
+        QRCode.toCanvas(canvas, link, {
             width: size,
             margin: 1,
             color: {

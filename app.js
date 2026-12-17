@@ -1035,7 +1035,7 @@ $$('[data-login-tab]').forEach((b) => (b.onclick = () => {
 }));
 window.addEventListener('hashchange', route);
 
-async function bootQR(inv, draft) {
+async function bootQR(token) {
   document.body.classList.add('qr-mode');
   window.DCHC = { api, me: { kind: 'qr', userType: 'customer' } };
   window.__qrMode = true;
@@ -1043,17 +1043,22 @@ async function bootQR(inv, draft) {
   $('#mainApp').style.display = 'none';
   const sb = document.getElementById('sidebar'); if (sb) sb.style.display = 'none';
   try {
-    const d = await api.publicInvoice(inv, draft);
+    const d = await api.publicInvoice(token);
     window.openLegacyInvoice(d);
     /* old QR page had a "تحميل PDF" button; same PDF export, shown as a floating button */
     if (!document.getElementById('qrPdfBtn')) document.body.insertAdjacentHTML('beforeend', '<button id="qrPdfBtn" type="button" onclick="exportInvoicePDF()" style="position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:2147483000;background:#4361ee;color:#fff;border:0;border-radius:30px;padding:12px 28px;font:600 15px Cairo,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.3)"><i class="fas fa-file-pdf"></i> تحميل PDF</button>');
   } catch (e) {
-    document.body.insertAdjacentHTML('beforeend', '<div id="qrErr" style="position:fixed;inset:0;background:#f0f2f5;color:#222;padding:60px 20px;text-align:center;font-family:Cairo,sans-serif;z-index:2000000" dir="rtl"><h2>الفاتورة غير موجودة</h2><p>تأكد من رقم الفاتورة في الرابط.</p></div>');
+    document.body.insertAdjacentHTML('beforeend', '<div id="qrErr" style="position:fixed;inset:0;background:#f0f2f5;color:#222;padding:60px 20px;text-align:center;font-family:Cairo,sans-serif;z-index:2000000" dir="rtl"><h2>اللينك غير صالح</h2><p>اللينك ده مش شغال أو انتهى. اطلب من الشركة تبعتلك لينك جديد للفاتورة.</p></div>');
   }
+}
+function legacyLinkGone() {
+  document.body.classList.add('qr-mode');
+  document.body.insertAdjacentHTML('beforeend', '<div id="qrErr" style="position:fixed;inset:0;background:#f0f2f5;color:#222;padding:60px 20px;text-align:center;font-family:Cairo,sans-serif;z-index:2000000" dir="rtl"><h2>اللينك ده مابقاش شغال</h2><p>لينكات الفواتير القديمة اتقفلت خلاص. اطلب من الشركة تبعتلك لينك جديد للفاتورة.</p></div>');
 }
 (async function boot() {
   const qp = new URLSearchParams(location.search);
-  if (qp.get('invoice')) return bootQR(qp.get('invoice'), qp.get('draft') || '');
+  if (qp.get('t')) return bootQR(qp.get('t'));
+  if (qp.get('invoice') || qp.get('draft')) return legacyLinkGone();
   try {
     ME = await api.me();
     showApp();
