@@ -67,7 +67,7 @@ async function doLogin() {
 async function doGuest() {
   const taxNumber = $('#guestTaxNumber').value.trim();
   const blNumber = $('#guestBlNumber').value.trim();
-  if (!taxNumber && !blNumber) return showLogin('أدخل الرقم الضريبي أو رقم البوليصة');
+  if (!taxNumber || !blNumber) return showLogin('لازم تدخل الرقم الضريبي ورقم البوليصة مع بعض');
   try {
     await api.guest(taxNumber, blNumber);
     ME = await api.me();
