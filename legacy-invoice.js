@@ -259,6 +259,7 @@ async function exportSingleInvoice() {
         // منع التفاف النص مؤقتاً
         element.classList.add('pdf-export-nowrap');
         await new Promise(r => setTimeout(r, 50));
+        if (window.__lastQR) { try { await window.__lastQR; } catch {} }
         
         const fullCanvas = await html2canvas(element, {
             scale: 2.0,
@@ -361,6 +362,8 @@ async function exportMultipleInvoices(indices) {
         });
         
         let currentPage = 0;
+        // توكنات كل الفواتير مرة واحدة بالتوازي: الـQR يتّرسم فورًا في كل صفحة والدفعة تفضل سريعة
+        await Promise.all(indices.map(i => getInvoiceLink(invoicesData[i]['final-number']).catch(() => '')));
         
         for (let i = 0; i < indices.length; i++) {
             const index = indices[i];
@@ -375,6 +378,8 @@ async function exportMultipleInvoices(indices) {
             showInvoiceDetails(index);
             
             await new Promise(resolve => setTimeout(resolve, 300));
+            // ننتظر رسم الـQR قبل أخذ الصورة (كان بيطلع بدون QR لما التوكن بيتأخر)
+            if (window.__lastQR) { try { await Promise.race([window.__lastQR, new Promise(r => setTimeout(r, 5000))]); } catch {} }
             
             const invoiceElement = document.getElementById('invoicePrint');
             
@@ -889,9 +894,11 @@ if (isPostponed) {
     document.getElementById('invBody').innerHTML = html;
     document.getElementById('invoiceModal').style.display = 'block';
     
-    setTimeout(() => {
-        generateQRCode(inv['final-number'], inv['draft-number'], `qrcode-container-${inv['final-number']}`, 100);
-    }, 100);
+    // نحتفظ بوعد رسم الـQR عشان مسار التصدير يستناه بدل ما ياخد الصورة قبل ما يتّرسم
+    window.__lastQR = (async () => {
+        await new Promise(r => setTimeout(r, 100));
+        await generateQRCode(inv['final-number'], inv['draft-number'], `qrcode-container-${inv['final-number']}`, 100);
+    })();
     
     // إعادة تعيين أحداث الأزرار لضمان عملها بشكل صحيح
     setTimeout(() => {
@@ -1501,7 +1508,7 @@ async function generateQRCode(invoiceNumber, draftNumber, containerId, size = 10
     try {
         const link = await getInvoiceLink(invoiceNumber);
         if (!link) { container.innerHTML = ''; return; }
-        QRCode.toCanvas(canvas, link, {
+        await new Promise((resolve, reject) => QRCode.toCanvas(canvas, link, {
             width: size,
             margin: 1,
             color: {
@@ -1514,6 +1521,7 @@ async function generateQRCode(invoiceNumber, draftNumber, containerId, size = 10
                 console.error('❌ خطأ في إنشاء QR Code:', error);
                 canvas.remove();
                 container.innerHTML = `<div style="color:red; font-size:0.8em;">خطأ</div>`;
+                reject(error);
             } else {
                 console.log(`✅ تم إنشاء QR Code للفاتورة: ${invoiceNumber}`);
                 
@@ -1523,8 +1531,9 @@ async function generateQRCode(invoiceNumber, draftNumber, containerId, size = 10
                 caption.style.color = '#666';
                 caption.textContent = 'امسح للوصول';
                 container.appendChild(caption);
+                resolve();
             }
-        });
+        }));
     } catch (error) {
         console.error('❌ خطأ في إنشاء QR Code:', error);
         canvas.remove();
