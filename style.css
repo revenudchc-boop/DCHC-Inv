@@ -3470,3 +3470,8 @@ html[dir=ltr] th { text-align: start; }
 html.lang-en input[type=date] { position: relative; direction: ltr; text-align: left; }
 html.lang-en input[type=date]::-webkit-datetime-edit { opacity: 0; }
 html.lang-en input[type=date]::before { content: attr(data-dv); position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; direction: ltr; color: inherit; font: inherit; }
+
+/* bulk delete toolbar */
+.btn-danger { background: #dc2626; border-color: #dc2626; color: #fff; }
+.btn-danger:hover { background: #b91c1c; border-color: #b91c1c; }
+.btn-danger:disabled { opacity: .45; cursor: not-allowed; }

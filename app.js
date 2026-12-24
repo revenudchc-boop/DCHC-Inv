@@ -1074,36 +1074,235 @@ function idelAmt(total, currency, rate) {
   if (currency === 'USAD') { const r = Number(rate) || 48.0215; return W(`${fmt(Number(total) / r)} USD <small style="color:#64748b;">(${fmt(total)} EGP)</small>`); }
   return W(`${fmt(total)} ${esc(currency || 'EGP')}`);
 }
+/* ---- admin-only: delete invoices — one at a time (search) or many (filter + multi-select).
+   Every delete still goes through the same per-invoice endpoint, so the archive and the
+   server-side guards (self / permissions / last admin) apply exactly as before. ---- */
+const DEL_PER_PAGE = 100;
+let delState = { page: 1, total: 0, rows: [], sel: new Map(), busy: false, lastQ: null };
+
+function delSelCount() { return delState.sel.size; }
+function delWord(n) { if (n === 1) return 'فاتورة واحدة'; if (n === 2) return 'فاتورتين'; if (n >= 3 && n <= 10) return n0(n) + ' فواتير'; return n0(n) + ' فاتورة'; }
+
+function delBarHtml() {
+  const n = delSelCount();
+  const all = delState.total;
+  return `<div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;margin-bottom:10px;">
+    <div style="display:flex;gap:10px;align-items:center;">
+      <span style="font-weight:600;">المطابق للفلتر: ${n0(all)}</span>
+      <span style="color:#64748b;">|</span>
+      <span style="font-weight:600;color:${n ? '#b45309' : '#64748b'};">المحدد: ${n0(n)}</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;">
+      <button class="btn btn-outline btn-sm" id="delSelPage">تحديد الصفحة</button>
+      <button class="btn btn-outline btn-sm" id="delSelAll">تحديد كل النتائج (${n0(all)})</button>
+      <button class="btn btn-outline btn-sm" id="delSelNone">إلغاء التحديد</button>
+      <button class="btn btn-danger btn-sm" id="delGo" ${n ? '' : 'disabled'}><i class="fas fa-trash"></i> حذف المحدد (${n0(n)})</button>
+    </div>
+  </div>`;
+}
+
+function delWireBar() {
+  const $p = $('#delSelPage'), $a = $('#delSelAll'), $n = $('#delSelNone'), $g = $('#delGo');
+  if ($p) $p.onclick = () => { delState.rows.forEach((r) => delState.sel.set(r.finalNumber, r)); delPaint(); };
+  if ($n) $n.onclick = () => { delState.sel.clear(); delPaint(); };
+  if ($a) $a.onclick = delSelectAllMatching;
+  if ($g) $g.onclick = delConfirm;
+}
+
+function delPaint() {
+  const bar = $('#idelBar');
+  if (bar) { bar.innerHTML = delBarHtml(); delWireBar(); }
+  const res = $('#idelRes');
+  if (res && delState.rows.length) {
+    res.querySelectorAll('[data-delrow]').forEach((cb) => {
+      const n = cb.getAttribute('data-delrow');
+      cb.checked = delState.sel.has(n);
+      const tr = cb.closest('tr'); if (tr) tr.style.background = cb.checked ? 'rgba(180,83,9,.07)' : '';
+    });
+    const head = res.querySelector('#delAllPage');
+    if (head) { head.checked = delState.rows.length > 0 && delState.rows.every((r) => delState.sel.has(r.finalNumber)); }
+  }
+}
+
+function delRowsHtml() {
+  const rows = delState.rows;
+  return `<div style="overflow:auto;"><table class="data-table" style="width:100%;">
+    <thead><tr>
+      <th style="width:34px;"><input type="checkbox" id="delAllPage" title="تحديد الصفحة"></th>
+      <th>رقم الفاتورة</th><th>التاريخ</th><th>النوع</th><th>العميل</th><th>الإجمالي</th><th>الملف المصدر</th><th>المعاينة</th><th></th>
+    </tr></thead><tbody>
+    ${rows.map((x) => `<tr>
+      <td><input type="checkbox" data-delrow="${esc(x.finalNumber)}"></td>
+      <td><b>${esc(x.finalNumber)}</b>${x.draftNumber ? `<div class="form-text">${esc(x.draftNumber)}</div>` : ''}</td>
+      <td>${esc((x.finalizedDate || '').slice(0, 10))}</td>
+      <td>${x.finalNumber.toUpperCase().startsWith('P') ? 'آجلة' : 'نقدية'}</td>
+      <td style="max-width:180px;white-space:normal;word-break:break-word">${esc(x.payeeCustomer || '')}</td>
+      <td>${idelAmt(x.total, x.currency, x.exRate)}</td>
+      <td>${esc(x.sourceFile || '')}</td>
+      <td>${x.viewedBy ? `تمت (${x.viewedBy})` : 'لم تتم'}</td>
+      <td><button class="btn btn-outline btn-sm" data-idel="${esc(x.finalNumber)}"><i class="fas fa-eye"></i> مراجعة وحذف</button></td>
+    </tr>`).join('')}</tbody></table></div>`;
+}
+
+function delPagerHtml() {
+  const pages = Math.max(1, Math.ceil(delState.total / DEL_PER_PAGE));
+  if (pages <= 1) return '';
+  return `<div style="display:flex;gap:8px;align-items:center;justify-content:center;margin-top:10px;">
+    <button class="btn btn-outline btn-sm" id="delPrev" ${delState.page <= 1 ? 'disabled' : ''}>السابق</button>
+    <span style="color:#64748b;">صفحة ${delState.page} من ${pages}</span>
+    <button class="btn btn-outline btn-sm" id="delNext" ${delState.page >= pages ? 'disabled' : ''}>التالي</button>
+  </div>`;
+}
+
 async function renderAdminInvoiceDelete(keepMsg) {
   const view = $('#view');
+  delState = { page: 1, total: 0, rows: [], sel: new Map(), busy: false, lastQ: null };
   view.innerHTML = `<div class="card"><div class="card-header"><h3><i class="fas fa-trash-alt"></i> حذف فاتورة</h3></div>
     <div class="card-body">
-      <p style="color:#64748b;margin:0 0 10px;">ابحث برقم الفاتورة (كامل أو جزء منه)، راجع بياناتها، ثم أكّد الحذف. تُحفظ نسخة كاملة من الفاتورة وحاوياتها في الأرشيف قبل الحذف.</p>
+      <p style="color:#64748b;margin:0 0 10px;">فلتر بالتاريخ والنوع، علّم على اللي عايز تحذفه، واضغط «حذف المحدد». كل فاتورة بتتحفظ في الأرشيف قبل حذفها، ولو حصل خطأ في واحدة بيظهرلك سببها.</p>
       <div id="idelMsg">${keepMsg || ''}</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;">
-        <div class="search-field" style="flex:1;min-width:220px;"><label>رقم الفاتورة</label><input id="idelQ" placeholder="مثال: P26-5688 أو 5688" autocomplete="off"></div>
-        <button class="btn btn-primary" id="idelGo"><i class="fas fa-search"></i> بحث</button>
+      <div class="search-grid" style="margin-bottom:10px;">
+        <div class="search-field"><label>من تاريخ</label><input id="idelFrom" type="date"></div>
+        <div class="search-field"><label>إلى تاريخ</label><input id="idelTo" type="date"></div>
+        <div class="search-field"><label>النوع</label><select id="idelType"><option value="">الكل</option><option value="cash">نقدية</option><option value="postponed">آجلة</option></select></div>
+        <div class="search-field"><label>رقم الفاتورة (كامل أو جزء)</label><input id="idelQ" placeholder="مثال: P26-5688 أو 5688" autocomplete="off"></div>
       </div>
-      <div id="idelRes"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;margin-bottom:12px;">
+        <button class="btn btn-primary" id="idelGo"><i class="fas fa-search"></i> بحث</button>
+        <button class="btn btn-outline" id="idelClear">مسح</button>
+      </div>
+      <div id="idelBar"></div>
+      <div id="idelRes"><div class="no-data">اختار فلتر واضغط بحث.</div></div>
     </div></div>`;
-  const go = async () => {
-    const q = $('#idelQ').value.trim(); const box = $('#idelRes');
-    if (q.length < 3) { box.innerHTML = '<div class="no-data">اكتب 3 أحرف على الأقل من رقم الفاتورة</div>'; return; }
-    box.innerHTML = '<div class="no-data">جاري البحث...</div>';
-    let d;
-    try { d = await api.call('/api/admin/invoice-search?q=' + encodeURIComponent(q)); } catch (e) { box.innerHTML = `<div class="no-data">خطأ: ${esc(e.message)}</div>`; return; }
-    if (!d.rows.length) { box.innerHTML = '<div class="no-data">لا توجد فاتورة بهذا الرقم</div>'; return; }
-    box.innerHTML = `<div style="overflow:auto;"><table class="data-table" style="width:100%;">
-      ${actTh(['رقم الفاتورة', 'الحالة', 'العميل', 'الإجمالي', 'الملف المصدر', 'الحاويات', 'المعاينة', ''])}
-      ${d.rows.map((x) => actTd([`<b>${esc(x.finalNumber)}</b>`, esc(x.status || ''), esc(x.customer || ''), idelAmt(x.total, x.currency, x.exRate), esc(x.sourceFile || ''), x.containers,
-        x.viewedBy ? `تمت (${x.viewedBy})` : 'لم تتم', `<button class="btn btn-outline" data-idel="${esc(x.finalNumber)}"><i class="fas fa-eye"></i> مراجعة وحذف</button>`])).join('')}
-    </table></div>${d.truncated ? '<p style="color:#b45309;">النتائج أكثر من 20، اكتب رقمًا أدق.</p>' : ''}`;
-    box.querySelectorAll('[data-idel]').forEach((b) => { b.onclick = () => openInvoiceDeletePreview(b.dataset.idel); });
-  };
-  $('#idelGo').onclick = go;
-  $('#idelQ').onkeydown = (e) => { if (e.key === 'Enter') go(); };
-  $('#idelQ').focus();
+  $('#idelGo').onclick = () => delSearch(1);
+  $('#idelClear').onclick = () => { $('#idelFrom').value = ''; $('#idelTo').value = ''; $('#idelType').value = ''; $('#idelQ').value = ''; delState.sel.clear(); delState.total = 0; delState.rows = []; $('#idelBar').innerHTML = ''; $('#idelRes').innerHTML = '<div class="no-data">اختار فلتر واضغط بحث.</div>'; };
+  ['idelFrom', 'idelTo', 'idelType', 'idelQ'].forEach((id) => { const el = $('#' + id); if (el) el.onkeydown = (e) => { if (e.key === 'Enter') delSearch(1); }; });
+  if (delState.lastQ) delSearch(1);
 }
+
+async function delSearch(page) {
+  const box = $('#idelRes');
+  const from = $('#idelFrom').value, to = $('#idelTo').value, type = $('#idelType').value, q = $('#idelQ').value.trim();
+  delState.lastQ = { from, to, type, q };
+  delState.page = page || 1;
+  box.innerHTML = '<div class="no-data">جاري التحميل...</div>';
+  try {
+    const res = await api.invoices({ type, page: delState.page, perPage: DEL_PER_PAGE, final: q });
+    delState.rows = res.rows || [];
+    delState.total = res.total || 0;
+    if (!delState.rows.length) { $('#idelBar').innerHTML = delBarHtml(); delWireBar(); box.innerHTML = '<div class="no-data">لا توجد فواتير مطابقة للفلتر.</div>'; return; }
+    box.innerHTML = delRowsHtml() + delPagerHtml();
+    const all = box.querySelector('#delAllPage');
+    if (all) all.onchange = () => {
+      if (all.checked) delState.rows.forEach((r) => delState.sel.set(r.finalNumber, r));
+      else delState.rows.forEach((r) => delState.sel.delete(r.finalNumber));
+      delPaint();
+    };
+    box.querySelectorAll('[data-delrow]').forEach((cb) => {
+      cb.onchange = () => {
+        const n = cb.getAttribute('data-delrow');
+        const row = delState.rows.find((r) => r.finalNumber === n);
+        if (cb.checked && row) delState.sel.set(n, row); else delState.sel.delete(n);
+        delPaint();
+      };
+    });
+    box.querySelectorAll('[data-idel]').forEach((b) => { b.onclick = () => openInvoiceDeletePreview(b.dataset.idel); });
+    const prev = box.querySelector('#delPrev'), next = box.querySelector('#delNext');
+    if (prev) prev.onclick = () => delSearch(delState.page - 1);
+    if (next) next.onclick = () => delSearch(delState.page + 1);
+    delPaint();
+  } catch (e) { box.innerHTML = `<div class="no-data">خطأ: ${esc(e.message)}</div>`; }
+}
+
+/* «تحديد كل النتائج»: بيجيب أرقام كل الصفحات المطابقة للفلتر (مش الصفحة المعروضة بس) */
+async function delSelectAllMatching() {
+  if (delState.busy) return;
+  const q = delState.lastQ || {};
+  const total = delState.total;
+  if (!total) return;
+  delState.busy = true;
+  const bar = $('#idelBar');
+  const old = bar.innerHTML;
+  bar.innerHTML = `<div class="login-message info" style="margin-bottom:10px;">جاري تجهيز قائمة ${n0(total)} فاتورة…</div>`;
+  try {
+    const perPage = 200;
+    const pages = Math.ceil(total / perPage);
+    for (let p = 1; p <= pages; p++) {
+      const res = await api.invoices({ type: q.type || '', page: p, perPage, final: q.q || '' });
+      (res.rows || []).forEach((r) => delState.sel.set(r.finalNumber, r));
+      bar.innerHTML = `<div class="login-message info" style="margin-bottom:10px;">جاري تجهيز القائمة… ${n0(delState.sel.size)} من ${n0(total)}</div>`;
+    }
+  } catch (e) {
+    showNotification('تعذّر تجهيز القائمة: ' + e.message, 'error');
+  } finally {
+    delState.busy = false;
+    delPaint();
+  }
+}
+
+function delConfirm() {
+  const items = [...delState.sel.values()];
+  const n = items.length;
+  if (!n) return;
+  const sample = items.slice(0, 12).map((x) => esc(x.finalNumber)).join('، ');
+  const withPay = items.filter((x) => Number(x.owed) > 0).length;
+  openModal(`حذف ${delWord(n)}؟`, `
+    <p style="font-size:1.15em;font-weight:700;color:#991b1b;margin:0 0 10px;">هتحذف ${delWord(n)} نهائيًا من النظام.</p>
+    <p style="margin:0 0 10px;">الأرقام: <span dir="auto">${sample}${n > 12 ? ' …' : ''}</span></p>
+    <p style="color:#64748b;margin:0 0 10px;">كل فاتورة بتتحفظ نسخة كاملة منها (مع حاوياتها) في الأرشيف قبل الحذف، وينفع ترجعها. الحذف على قاعدة البيانات اللي أنت عليها بس، ورفع ملف لسه فيه الفاتورة يرجّعها كفاتورة جديدة.</p>
+    ${withPay ? `<p style="color:#b45309;margin:0 0 10px;"><b>تنبيه:</b> ${n0(withPay)} من الفواتير المحددة عليها مبالغ متبقية. السدادات المرتبطة مش هتتحذف.</p>` : ''}
+    <p style="color:#64748b;font-size:.9em;margin:0;">الحذف بيمشي ٣ فواتير في المرة، ولو واحدة فشلت بيتكتب سببها في الآخر.</p>`,
+    [{ label: `حذف ${delWord(n)} نهائي`, cls: 'btn-primary', onClick: () => delRun(items) }, { label: 'إلغاء', cls: 'btn-outline', onClick: closeModal }]);
+}
+
+async function delRun(items) {
+  const n = items.length;
+  const ok = [], failed = [];
+  openModal('جاري حذف الفواتير', `
+    <div style="margin-bottom:10px;font-weight:600;" id="delProgTxt">0 من ${n0(n)}</div>
+    <div style="height:10px;background:#e2e8f0;border-radius:6px;overflow:hidden;"><div id="delProgBar" style="height:100%;width:0;background:#4361ee;transition:width .2s;"></div></div>
+    <div id="delProgFail" style="margin-top:10px;color:#dc2626;font-size:.92em;"></div>`, []);
+  const paint = () => {
+    const done = ok.length + failed.length;
+    const t = document.getElementById('delProgTxt'), b = document.getElementById('delProgBar'), f = document.getElementById('delProgFail');
+    if (t) t.textContent = `${n0(done)} من ${n0(n)} — تم ${n0(ok.length)}، فشل ${n0(failed.length)}`;
+    if (b) b.style.width = Math.round((done / n) * 100) + '%';
+    if (f && failed.length) f.textContent = 'فشل: ' + failed.slice(-3).map((x) => x.n).join('، ');
+  };
+  const CONC = 3;
+  let i = 0;
+  const worker = async () => {
+    while (i < n) {
+      const it = items[i++];
+      try {
+        const p = await api.call('/api/admin/invoice-delete-preview?finalNumber=' + encodeURIComponent(it.finalNumber));
+        if (!p || !p.id) throw new Error('الفاتورة مش موجودة');
+        await api.call('/api/admin/invoice-delete', { method: 'POST', body: { id: p.id, finalNumber: p.finalNumber } });
+        ok.push(it.finalNumber);
+      } catch (e) {
+        failed.push({ n: it.finalNumber, why: e.message || 'خطأ غير معروف' });
+      }
+      paint();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(CONC, n) }, worker));
+  ok.forEach((x) => delState.sel.delete(x));
+  failed.forEach((f) => delState.sel.delete(f.n));
+  delResult(ok, failed, n);
+}
+
+function delResult(ok, failed, total) {
+  const failRows = failed.map((f) => `<tr><td dir="ltr" style="font-weight:600;">${esc(f.n)}</td><td style="color:#991b1b;">${esc(f.why)}</td></tr>`).join('');
+  const allOk = failed.length === 0;
+  openModal('نتيجة الحذف', `
+    <div style="background:${allOk ? '#dcfce7' : '#fef3c7'};color:${allOk ? '#166534' : '#92400e'};border-radius:10px;padding:12px;margin-bottom:12px;">
+      <b>${allOk ? `تم حذف ${delWord(ok.length)} كلها.` : `تم حذف ${n0(ok.length)} من ${n0(total)} — ${n0(failed.length)} فشلت.`}</b>
+      ${allOk ? ' كل واحدة اتحفظت في الأرشيف قبل الحذف.' : ' اللي فشل لسه موجود زي ما هو، والسبب تحت.'}
+    </div>
+    ${failed.length ? `<div style="max-height:45vh;overflow:auto;"><table class="data-table" style="width:100%;"><thead><tr><th>الفاتورة</th><th>سبب الفشل</th></tr></thead><tbody>${failRows}</tbody></table></div>` : ''}`,
+    [{ label: 'تحديث القائمة', cls: 'btn-primary', onClick: () => { closeModal(); delSearch(delState.page); } }, { label: 'إغلاق', cls: 'btn-outline', onClick: closeModal }]);
+}
+
 async function openInvoiceDeletePreview(fn) {
   let p;
   try { p = await api.call('/api/admin/invoice-delete-preview?finalNumber=' + encodeURIComponent(fn)); } catch (e) { openModal('حذف فاتورة', `<div class="no-data">خطأ: ${esc(e.message)}</div>`, [{ label: 'إغلاق', cls: 'btn-outline', onClick: closeModal }]); return; }
