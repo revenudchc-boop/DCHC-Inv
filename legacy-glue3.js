@@ -6,7 +6,7 @@ function toListInvoice(r) {
   return {
     'final-number': r.finalNumber, 'draft-number': r.draftNumber, 'finalized-date': r.finalizedDate, created: r.created,
     currency: r.currency, 'payee-customer-id': r.payeeCustomer, 'contract-customer-id': r.contractCustomer,
-    'key-word1': r.vessel, 'key-word2': r.blNumber, 'flex-string-06': window.oldRate(r.exRate, r.finalNumber, r.currency), 'flex-date-02': r.voyage,
+    'key-word1': r.vessel, 'key-word2': r.blNumber, 'invoice-type-id': r.invoiceType, 'flex-string-06': window.oldRate(r.exRate, r.finalNumber, r.currency), 'flex-date-02': r.voyage,
     'total-total': Number(r.total) || 0, 'total-taxes': Number(r.taxes) || 0, 'total-charges': Number(r.charges) || 0, 'total-owed': Number(r.owed) || 0, _viewed: !!r.viewed, charges: null,
   };
 }
@@ -18,7 +18,7 @@ window.mountList = async function (type) {
   document.getElementById('view').innerHTML = (window.statCardsHTML ? window.statCardsHTML() : '') + _listTemplate;
   fillCustomerList();
   currentUser = curUser();
-  { const me = window.DCHC && window.DCHC.me; const w = document.getElementById('searchFileWrap'); if (w && me && me.userType === 'admin') w.style.display = ''; }
+  { const me = window.DCHC && window.DCHC.me; const admin = !!(me && me.userType === 'admin'); const w = document.getElementById('searchFileWrap'); if (w) w.style.display = admin ? '' : 'none'; const xa = document.getElementById('exportAllBtn'); if (xa) xa.style.display = admin ? '' : 'none'; }
   currentPage = 1; clearSelectedInvoices();
   if (type) { const t = document.getElementById('searchInvoiceType'); if (t) t.value = ''; }
   await loadListPage();
@@ -50,6 +50,59 @@ async function loadListPage() {
     renderData();
   } catch (e) { if (box) box.innerHTML = '<div class="no-data">تعذر التحميل: ' + e.message + '</div>'; }
 }
+
+/* ---- admin only: every invoice matching the current filter into ONE Excel file.
+   The list is paged (the Worker answers at most 500 rows per request), so this walks the pages. ---- */
+function isAdminUser() { const me = window.DCHC && window.DCHC.me; return !!(me && me.userType === 'admin'); }
+function excelAoaFromList(list) {
+  const rows = [['تقرير الفواتير المحددة'], ['تاريخ التقرير: ' + new Date().toLocaleDateString('ar-EG')], ['عدد الفواتير: ' + list.length], [],
+    ['Draft Nbr', 'Final Nbr', 'Finalized Date', 'Payee', 'Invoice Type', 'Currency', 'Total Charges', 'Taxes', 'Martyr (5 EGP)', 'Key Word 1', 'Key Word 2']];
+  let tc = 0, tx = 0, mt = 0;
+  list.forEach((inv) => {
+    const finalNum = inv['final-number'] || '';
+    const currency = inv.currency || 'EGP';
+    const martyr = !(String(finalNum).toUpperCase().startsWith('P') && currency === 'USAD');
+    const charges = Number(inv['total-charges']) || 0, taxes = Number(inv['total-taxes']) || 0;
+    tc += charges; tx += taxes; mt += martyr ? 5 : 0;
+    rows.push([inv['draft-number'] || '', finalNum,
+      inv['finalized-date'] ? new Date(inv['finalized-date']).toLocaleDateString('ar-EG') : '',
+      inv['payee-customer-id'] || '', inv['invoice-type-id'] || '', currency,
+      charges.toFixed(2), taxes.toFixed(2), martyr ? '5.00' : '0.00', inv['key-word1'] || '', inv['key-word2'] || '']);
+  });
+  rows.push([], ['ملخص'], ['إجمالي الفواتير:', list.length], ['إجمالي المصاريف:', tc.toFixed(2)],
+    ['إجمالي الضرائب:', tx.toFixed(2)], ['إجمالي طابع الشهيد:', mt.toFixed(2)], ['الإجمالي النهائي:', (tc + tx + mt).toFixed(2)]);
+  return rows;
+}
+window.exportAllResultsExcel = async function () {
+  if (!isAdminUser()) return; // admin only: managers keep the current export and its 200 limit
+  const p = listParams();
+  const PER = 500; // the Worker's own per-request cap
+  showProgress('جاري تجهيز الفواتير...', 3);
+  try {
+    const first = await DCHC.api.invoices({ ...p, page: 1, perPage: PER });
+    const total = first.total || 0, pages = first.pages || 1;
+    if (!total) { hideProgress(); showNotification('لا توجد فواتير مطابقة للفلتر', 'warning'); return; }
+    let list = (first.rows || []).map(toListInvoice);
+    for (let page = 2; page <= pages; page++) {
+      showProgress(`جاري تجميع ${list.length} من ${total}...`, Math.min(80, 5 + Math.round((list.length / total) * 75)));
+      const r = await DCHC.api.invoices({ ...p, page, perPage: PER });
+      list = list.concat((r.rows || []).map(toListInvoice));
+    }
+    showProgress('جاري إنشاء ملف Excel...', 90);
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(excelAoaFromList(list));
+    ws['!cols'] = [{ wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 30 }, { wch: 20 }, { wch: 10 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 20 }, { wch: 20 }];
+    XLSX.utils.book_append_sheet(wb, ws, 'الفواتير المحددة');
+    const from = _v('searchDateFrom'), to = _v('searchDateTo');
+    const label = from || to ? `${from || 'البداية'}_${to || 'الآن'}` : new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(wb, `فواتير-${label}-${list.length}.xlsx`);
+    hideProgress();
+    showNotification(`تم تصدير ${list.length} فاتورة في ملف واحد`, 'success');
+  } catch (e) {
+    hideProgress();
+    showNotification('تعذر التصدير: ' + (e && e.message ? e.message : ''), 'error');
+  }
+};
 
 function renderData() {
   const box = document.getElementById('dataViewContainer');
@@ -185,10 +238,20 @@ window.closeModal = function () {
 };
 
 /* bulk exports need the charge lines: fetch them for the selected rows first */
-['exportSelectedInvoices', 'exportSelectedInvoicesExcel', 'exportSelectedContainers'].forEach((n) => {
+['exportSelectedInvoices', 'exportSelectedContainers'].forEach((n) => {
   const o = window[n]; if (!o) return;
   window[n] = async function (...a) { try { await hydrateSelected(); } catch { return; } hideProgress(); return o.apply(this, a); };
 });
+/* Excel export: an admin exports straight from the list rows, which already carry every column the sheet needs,
+   so no per-invoice fetch and no 200 cap. Every other role keeps the old path exactly as it was. */
+(function () {
+  const o = window.exportSelectedInvoicesExcel; if (!o) return;
+  window.exportSelectedInvoicesExcel = async function (...a) {
+    if (isAdminUser()) return o.apply(this, a);
+    try { await hydrateSelected(); } catch { return; }
+    hideProgress(); return o.apply(this, a);
+  };
+})();
 
 window.loadLogoFromDrive = () => window.loadLogo();
 window.loadCreditDataFromDrive = async () => { try { const r = await DCHC.api.credits(); creditData = r.credits || []; [...viewedInvoices].forEach((k) => { if (String(k).startsWith('credit_')) viewedInvoices.delete(k); }); (r.viewedKeys || []).forEach((k) => viewedInvoices.add(k)); } catch { creditData = []; } };
