@@ -611,6 +611,64 @@ function log(msg, kind = 'info') {
 
 const lastUploads = new Map(); // file name -> { meta, invoices } kept in the page so failed batches can be retried without choosing the file again
 
+/* While a file is uploading, warn before leaving the page (closing the tab, reloading, going to another page).
+   Armed only while an upload is running, so normal navigation stays silent afterwards. */
+let uploadRunning = false;
+const guardBeforeUnload = (ev) => { ev.preventDefault(); ev.returnValue = ''; return ''; };
+function setUploadRunning(on) {
+  if (on === uploadRunning) return;
+  uploadRunning = on;
+  if (on) window.addEventListener('beforeunload', guardBeforeUnload);
+  else window.removeEventListener('beforeunload', guardBeforeUnload);
+}
+
+/* A per-file upload panel: which file, how far it got (invoices sent out of the total),
+   the state (جارٍ / تم / لم يكتمل), and where it stopped when it does not finish. */
+function uploadStatusPanel(name, totalInvoices) {
+  const box = document.createElement('div');
+  box.setAttribute('dir', 'rtl');
+  box.style.cssText = 'margin:10px 0;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--bg-card2)';
+  box.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <div style="font-weight:600;word-break:break-all" dir="auto"><i class="fas fa-file-upload" style="opacity:.7"></i> ${esc(name)}</div>
+      <span class="status-badge up-badge" style="background:rgba(99,102,241,.15);color:var(--primary)">جارٍ</span>
+    </div>
+    <div style="margin-top:10px;height:14px;border-radius:99px;background:rgba(0,0,0,.14);overflow:hidden">
+      <div class="up-bar" style="height:100%;width:0%;border-radius:99px;background:var(--primary);transition:width .25s ease"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;gap:10px;margin-top:6px;font-size:.85em;color:var(--text-muted)">
+      <span class="up-count">0 من ${n0(totalInvoices)} فاتورة</span>
+      <span class="up-pct">0%</span>
+    </div>
+    <div class="up-state" style="margin-top:4px;font-size:.92em;font-weight:600;color:var(--primary)">جارٍ الرفع…</div>`;
+  const bar = box.querySelector('.up-bar'), badge = box.querySelector('.up-badge');
+  const count = box.querySelector('.up-count'), pct = box.querySelector('.up-pct'), state = box.querySelector('.up-state');
+  const paint = (sent) => {
+    const p = totalInvoices ? Math.max(0, Math.min(100, Math.round((sent / totalInvoices) * 100))) : 0;
+    bar.style.width = p + '%';
+    count.textContent = `${n0(sent)} من ${n0(totalInvoices)} فاتورة`;
+    pct.textContent = p + '%';
+  };
+  return {
+    box,
+    // the count comes from the chunks the server has actually answered, not from a timer
+    progress(sent) { paint(sent); },
+    done(sent, note) {
+      paint(sent);
+      bar.style.background = 'var(--success)';
+      badge.textContent = 'تم'; badge.style.background = 'rgba(34,197,94,.15)'; badge.style.color = 'var(--success)';
+      state.style.color = 'var(--success)';
+      state.textContent = note || `تم رفع ${n0(sent)} من ${n0(totalInvoices)} فاتورة`;
+    },
+    fail(sent, chunkNo, chunks) {
+      paint(sent);
+      bar.style.background = 'var(--danger)';
+      badge.textContent = 'لم يكتمل'; badge.style.background = 'rgba(239,68,68,.15)'; badge.style.color = 'var(--danger)';
+      state.style.color = 'var(--danger)';
+      state.textContent = `توقف عند الدفعة ${n0(chunkNo)} من ${n0(chunks)}: اتبعتت ${n0(sent)} من ${n0(totalInvoices)} فاتورة. المحفوظ قبلها سليم.`;
+    },
+  };
+}
+
 function addReportButton(name) {
   const box = $('#uploadLog'); if (!box) return;
   const b = document.createElement('button');
@@ -771,27 +829,30 @@ async function doUpload() {
       if (!parsed.invoices.length) { log(`${f.name}: لا توجد فواتير، تم التخطي`, 'error'); continue; }
       try { const w = uploadWarnings(f.name, parsed); if (w.length && !(await confirmUpload(f.name, w))) { log(`${f.name}: أُلغي الرفع بناءً على اختيارك. لم يُكتب شيء.`, 'info'); continue; } } catch (e) { /* the check must never block an upload */ }
       const meta = { name: f.name, sha, firstDate: parsed.firstDate, lastDate: parsed.lastDate, invoices: parsed.invoices.length, charges };
-      const progress = document.createElement('div');
-      progress.className = 'progress-bar-container';
-      progress.innerHTML = '<div class="progress-bar" style="width:0%"></div>';
-      $('#uploadLog').appendChild(progress);
-      const bar = progress.firstElementChild;
+      // same dedupe as api.importFile (one invoice number twice = one invoice), so the total matches what is really sent
+      const totalInvoices = new Set(parsed.invoices.map((i) => i.finalNumber)).size;
+      const panel = uploadStatusPanel(f.name, totalInvoices);
+      $('#uploadLog').appendChild(panel.box);
       lastUploads.set(f.name, { meta, invoices: parsed.invoices });
-      let res;
+      let res, sent = 0, allSkipped = true;
+      setUploadRunning(true);
       try {
       res = await api.importFile(meta, parsed.invoices, {
         chunkSize: 25,
-        onProgress: ({ done, total, invoices }) => {
-          bar.style.width = Math.round((done / total) * 100) + '%';
-          progress.title = `${done}/${total} — ${invoices} فاتورة`;
+        onProgress: ({ invoices, server }) => {
+          sent = invoices;
+          if (!server || server.skipped !== true) allSkipped = false;
+          panel.progress(sent);
         },
       });
       } catch (e) {
+        panel.fail(sent, (e.failedChunk ?? 0) + 1, e.totalChunks || '?');
         log(`${f.name}: توقف الرفع عند الدفعة ${(e.failedChunk ?? 0) + 1} من ${e.totalChunks || '?'}: ${e.message}. الفواتير المحفوظة قبلها سليمة، والدفعة التي فشلت لم يُحفظ منها شيء. افتح "تقرير الرفع" لإعادة المحاولة.`, 'error');
         const lu = lastUploads.get(f.name); if (lu) lu.failed = { chunk: e.failedChunk ?? 0, total: e.totalChunks || 1, error: e.message };
         addReportButton(f.name);
         continue;
       }
+      panel.done(sent, allSkipped ? 'تم — الملف مرفوع قبل كده بنفس البصمة، لم يُكتب شيء' : '');
       if (res.skipped) log(`${f.name}: موجود مسبقًا بنفس البصمة (${res.file}) — تم التخطي`, 'info');
       else log(`${f.name}: جديد ${res.new}، معدّل ${res.changed}، بدون تغيير (تم تخطيه) ${res.unchanged}${res.moved ? `، انتقلت من ملف آخر إلى هذا الملف ${res.moved} (آخر رفع هو الأحدث)` : ''} — في ${((Date.now() - started) / 1000).toFixed(1)}ث`, 'success');
       if (res.rateWarnings && res.rateWarnings.length) log(`${f.name}: تحذير — ${res.rateWarnings.length} فاتورة سعر صرف سطورها مختلف عن سعر الفاتورة: ${res.rateWarnings.slice(0, 8).map((w) => `${w.n} (${w.lineRates.join('/')} مقابل ${w.invoiceRate})`).join('، ')}${res.rateWarnings.length > 8 ? '…' : ''}. اتحفظت زي ما هي، راجعها.`, 'error');
@@ -803,6 +864,7 @@ async function doUpload() {
   } catch (e) {
     log('فشل الرفع: ' + e.message, 'error');
   } finally {
+    setUploadRunning(false);
     $('#uploadBtn').disabled = false;
   }
 }
