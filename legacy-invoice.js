@@ -71,14 +71,6 @@ function buildContainerDetails(charge, isPostponed) {
 }
 
 // ============================================
-// [وصف التعريفة] التعريفة اللي معلم عليها Full (زي DPAAMTRAN40F27) وصفها في بيانات 2027 متسجل empty
-function _tariffFullDescription(c) {
-    const desc = c.description || '';
-    const tariff = String(c.tariff || '');
-    if (/F\d{2}$/.test(tariff) && /empty/i.test(desc)) return desc.replace(/empty/i, 'Full');
-    return desc;
-}
-
 // دوال تجميع المصاريف للفواتير النقدية (العدد = عدد البنود)
 // ============================================
 function groupCashCharges(charges) {
@@ -86,7 +78,7 @@ function groupCashCharges(charges) {
     const grouped = [], map = new Map();
     
     sortedCharges.forEach(c => {
-        const key = `${_tariffFullDescription(c)}-${c['event-type-id'] || ''}-${c['storage-days'] || 1}`;
+        const key = `${c.description || ''}-${c['event-type-id'] || ''}-${c['storage-days'] || 1}`;
         const storageDays = c['storage-days'] || 1;
         
         if (map.has(key)) {
@@ -145,7 +137,7 @@ function groupPostponedCharges(charges) {
     const sortedCharges = [...charges].sort((a, b) => (a['event-type-id'] || '').localeCompare(b['event-type-id'] || ''));
     const grouped = [], map = new Map();
     sortedCharges.forEach(c => {
-        const key = `${_tariffFullDescription(c)}-${c['event-type-id'] || ''}`;
+        const key = `${c.description || ''}-${c['event-type-id'] || ''}`;
         const storageDays = c['storage-days'] || 1;
         if (map.has(key)) {
             const ex = map.get(key);
@@ -224,7 +216,7 @@ window.exportContainerDetails = async function(groupIndex) {
     }
 
     exportData.push([], ['الإجمالي', '', '', '', '', '', totalAmount.toFixed(2), (isPostponed && currency === 'USAD') ? 'USD' : 'EGP']);
-    exportData.push([], ['ملخص البند:'], ['الوصف:', _tariffFullDescription(charge) || '-'], ['النوع:', charge['event-type-id'] || '-'], ['عدد الحاويات:', formatContainerCountLabel(charge.containerNumbers.length, (charge.lines && charge.lines.length) || charge.containerNumbers.length)], ['إجمالي المبلغ:', charge.amount.toFixed(2), 'جنيه']);
+    exportData.push([], ['ملخص البند:'], ['الوصف:', charge.description || '-'], ['النوع:', charge['event-type-id'] || '-'], ['عدد الحاويات:', formatContainerCountLabel(charge.containerNumbers.length, (charge.lines && charge.lines.length) || charge.containerNumbers.length)], ['إجمالي المبلغ:', charge.amount.toFixed(2), 'جنيه']);
     if (isPostponed && currency === 'USAD') exportData.push(['المبلغ بعد سعر الصرف:', (charge.amount / exRate).toFixed(2), 'USD']);
 
     showProgress('جاري إنشاء ملف Excel...', 70);
@@ -566,7 +558,7 @@ if (isPostponed) {
             const displayQuantity = isReeferOrStorage ? 1 : (charge.quantity || 1);
             
             chargesRows += `<tr onclick="toggleContainers(${idx})" style="cursor: pointer;">
-                <td>${_tariffFullDescription(charge) || '-'}</td>
+                <td>${charge.description || '-'}</td>
                 <td>${charge['event-type-id'] || '-'}</td>
                 <td><strong>${displayQuantity}</strong></td>
                 <td>${displayStorageDays}</td>
@@ -589,7 +581,7 @@ if (isPostponed) {
             }
             
             chargesRows += `<tr onclick="toggleContainers(${idx})" style="cursor: pointer;">
-                <td>${_tariffFullDescription(charge) || '-'}</td>
+                <td>${charge.description || '-'}</td>
                 <td>${charge['event-type-id'] || '-'}</td>
                 <td>${quantityToShow}</td>
                 <td>${storageDaysToShow}</td>
