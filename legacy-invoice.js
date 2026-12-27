@@ -137,7 +137,7 @@ function groupPostponedCharges(charges) {
     const sortedCharges = [...charges].sort((a, b) => (a['event-type-id'] || '').localeCompare(b['event-type-id'] || ''));
     const grouped = [], map = new Map();
     sortedCharges.forEach(c => {
-        const key = `${c.description || ''}-${c['event-type-id'] || ''}-${c['rate-billed'] || 0}`;
+        const key = `${c.description || ''}-${c['event-type-id'] || ''}`;
         const storageDays = c['storage-days'] || 1;
         if (map.has(key)) {
             const ex = map.get(key);
